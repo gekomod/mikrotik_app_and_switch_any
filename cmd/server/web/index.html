@@ -3,27 +3,45 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff"><title>MikroTik Central</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-<section id="setup-view" class="setup-card hidden">
-  <div class="setup-icon">✦</div><p class="eyebrow">PIERWSZE URUCHOMIENIE</p><h2>Skonfiguruj MikroTik Central</h2>
-  <p class="muted">Utwórz konto administratora. Kreator jest dostępny tylko do momentu zakończenia konfiguracji.</p>
-  <form id="setup-form">
-    <label>Login administratora<input name="username" minlength="3" maxlength="64" autocomplete="username" required placeholder="np. admin"></label>
-    <label>Hasło<input name="password" type="password" minlength="8" autocomplete="new-password" required placeholder="Minimum 8 znaków"></label>
-    <label>Powtórz hasło<input name="confirm_password" type="password" minlength="8" autocomplete="new-password" required placeholder="Wpisz hasło ponownie"></label>
-    <div class="notice">Konto otrzyma uprawnienia administratora. Hasło jest przechowywane jako bezpieczny skrót.</div>
-    <button class="primary" type="submit">Utwórz administratora <span>→</span></button><p id="setup-error" class="error"></p>
-  </form>
+<section id="setup-view" class="auth-screen hidden">
+  <div class="auth-wrap">
+    <div class="auth-logo" role="img" aria-label="Logo MikroTik"></div>
+    <div class="auth-card">
+      <div class="auth-heading"><p class="eyebrow">PIERWSZE URUCHOMIENIE</p><h2>Skonfiguruj MikroTik Central</h2><p>Utwórz konto administratora, aby rozpocząć zarządzanie urządzeniami.</p></div>
+      <form id="setup-form">
+        <label>Login administratora<input name="username" minlength="3" maxlength="64" autocomplete="username" required placeholder="np. admin"></label>
+        <label>Hasło<input name="password" type="password" minlength="8" autocomplete="new-password" required placeholder="Minimum 8 znaków"></label>
+        <label>Powtórz hasło<input name="confirm_password" type="password" minlength="8" autocomplete="new-password" required placeholder="Wpisz hasło ponownie"></label>
+        <div class="auth-notice">Konto otrzyma uprawnienia administratora. Hasło jest przechowywane jako bezpieczny skrót.</div>
+        <button class="auth-submit" type="submit">Utwórz administratora <span>→</span></button><p id="setup-error" class="error"></p>
+      </form>
+    </div>
+    <div class="auth-footnote">MikroTik Central · Panel zarządzania siecią</div>
+  </div>
 </section>
-<section id="login-view" class="setup-card hidden">
-  <div class="setup-icon">⌑</div><p class="eyebrow">BEZPIECZNY DOSTĘP</p><h2>Zaloguj się</h2><p class="muted">Centralne zarządzanie routerami i przełącznikami.</p>
-  <form id="login-form"><label>Login<input name="username" autocomplete="username" required></label><label>Hasło<input name="password" type="password" autocomplete="current-password" required></label><button class="primary">Zaloguj się <span>→</span></button><p id="login-error" class="error"></p></form>
+<section id="login-view" class="auth-screen hidden">
+  <div class="auth-wrap">
+    <div class="auth-logo" role="img" aria-label="Logo MikroTik"></div>
+    <div class="auth-card">
+      <div class="auth-heading"><h2>Zaloguj się</h2><p>Panel zarządzania urządzeniami MikroTik</p></div>
+      <form id="login-form">
+        <label>Login<input name="username" autocomplete="username" required placeholder="Wpisz login"></label>
+        <label>Hasło<input name="password" type="password" autocomplete="current-password" required placeholder="Wpisz hasło"></label>
+        <button class="auth-submit" type="submit">Zaloguj <span>→</span></button>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+    </div>
+    <div class="auth-footnote">Instancja lokalna · MikroTik Central</div>
+  </div>
 </section>
 <div id="app-view" class="shell hidden">
   <aside class="topbar">
-    <div class="brand"><div class="brand-mark">MC</div><div><b>MikroTik Central</b><small>Network controller</small></div></div>
+    <div class="brand"><div class="brand-logo" role="img" aria-label="MikroTik"></div></div>
     <nav id="main-nav">
       <a href="#overview" data-page="overview" class="active"><span>▦</span> Przegląd</a>
       <a href="#devices" data-page="devices"><span>◈</span> Flota urządzeń</a>
@@ -34,10 +52,10 @@
       <a href="#logs" data-page="logs"><span>◷</span> Zdarzenia i logi</a>
       <a href="#commands" data-page="commands"><span>⌘</span> Komendy</a>
     </nav>
-    <div class="side-bottom"><span class="dot"></span> Kontroler lokalny <small>v0.2.0 · port 3099</small></div>
+    <div class="tenant-chip">Instancja lokalna</div><button id="logout" class="topbar-user" type="button" title="Wyloguj">AD</button>
   </aside>
   <main class="main">
-    <header><div><p class="eyebrow">CENTRUM ZARZĄDZANIA</p><h1 id="page-title">Przegląd infrastruktury</h1></div><div class="header-right"><span class="live"><i></i> <span id="system-state">System gotowy</span></span><button id="logout" class="secondary logout-btn">Wyloguj</button><div class="avatar" id="user-avatar">A</div></div></header>
+    <header><div><p class="eyebrow">CENTRUM ZARZĄDZANIA</p><h1 id="page-title">Przegląd infrastruktury</h1></div><div class="header-right"><span class="live"><i></i> <span id="system-state">System gotowy</span></span></div></header>
     <section id="overview-page" class="page">
       <div class="welcome"><div><h2>Przegląd infrastruktury</h2><p>Rzeczywisty stan urządzeń odczytywany z bazy i połączeń RouterOS.</p></div><button id="refresh-all" class="secondary">↻ Odśwież</button></div>
       <div class="stats">
