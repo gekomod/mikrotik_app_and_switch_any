@@ -51,6 +51,7 @@ func New(db *sql.DB, webFS embed.FS, options ...any) http.Handler {
 	mux.HandleFunc("POST /api/devices/{id}/command", s.deviceCommand)
 	mux.HandleFunc("POST /api/devices/{id}/backup", s.createBackup)
 	mux.HandleFunc("GET /api/backups", s.listBackups)
+	mux.HandleFunc("GET /api/backups/{filename}", s.downloadBackup)
 	mux.HandleFunc("GET /api/logs", s.listLogs)
 	mux.HandleFunc("/", s.static)
 	return securityHeaders(mux)
