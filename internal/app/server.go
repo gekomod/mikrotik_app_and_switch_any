@@ -55,7 +55,7 @@ func (s *Server) setupComplete(w http.ResponseWriter, r *http.Request) {
 	if !decode(w,r,&in) { return }
 	in.Username = strings.TrimSpace(in.Username)
 	if len(in.Username)<3 || len(in.Username)>64 { writeError(w,400,"Login musi mieć od 3 do 64 znaków"); return }
-	if len(in.Password)<12 { writeError(w,400,"Hasło musi mieć co najmniej 12 znaków"); return }
+	if len(in.Password)<8 { writeError(w,400,"Hasło musi mieć co najmniej 8 znaków"); return }
 	if in.Password!=in.Confirm { writeError(w,400,"Hasła nie są identyczne"); return }
 	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password),bcrypt.DefaultCost)
 	if err != nil { writeError(w,500,"Nie udało się zabezpieczyć hasła"); return }
