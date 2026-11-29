@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"bytes"
+	"bytes"
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
@@ -258,4 +259,80 @@ func (s *Server) installUpdates(w http.ResponseWriter,r *http.Request) {
 	if err!=nil{writeError(w,502,"Nie udało się uruchomić aktualizacji: "+err.Error());return}
 	s.audit(r,"device.update.install",d.Name+" — polecenie instalacji wysłane")
 	write(w,202,map[string]any{"accepted":true,"result":out})
+}
+
+func (s *Server) routerWrite(ctx context.Context,d storedDevice,method,endpoint string,payload any) (json.RawMessage,error) {
+	if strings.Contains(endpoint,"..")||strings.HasPrefix(endpoint,"/"){return nil,fmt.Errorf("invalid RouterOS endpoint")}
+	var body io.Reader
+	if payload!=nil {b,err:=json.Marshal(payload);if err!=nil{return nil,err};body=bytes.NewReader(b)}
+	u:=url.URL{Scheme:"https",Host:net.JoinHostPort(d.Address,strconv.Itoa(d.Port)),Path:"/rest/"+endpoint}
+	req,err:=http.NewRequestWithContext(ctx,method,u.String(),body);if err!=nil{return nil,err}
+	req.SetBasicAuth(d.Username,string(d.Password));req.Header.Set("Accept","application/json")
+	if payload!=nil{req.Header.Set("Content-Type","application/json")}
+	tr:=&http.Transport{TLSClientConfig:&tls.Config{MinVersion:tls.VersionTLS12,InsecureSkipVerify:d.TLSSkipVerify},ResponseHeaderTimeout:8*time.Second}
+	client:=&http.Client{Transport:tr,Timeout:15*time.Second}
+	resp,err:=client.Do(req);if err!=nil{return nil,err};defer resp.Body.Close()
+	data,err:=io.ReadAll(io.LimitReader(resp.Body,2<<20));if err!=nil{return nil,err}
+	if resp.StatusCode<200||resp.StatusCode>=300{return nil,fmt.Errorf("RouterOS HTTP %d: %s",resp.StatusCode,strings.TrimSpace(string(data)))}
+	if len(data)==0{return json.RawMessage("null"),nil};if !json.Valid(data){return json.RawMessage(strconv.Quote(string(data))),nil};return json.RawMessage(data),nil
+}
+
+func (s *Server) deviceNetwork(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r);!ok{writeError(w,401,"authentication required");return}
+	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
+	endpoints:=[]string{"interface/vlan","interface/bridge/vlan","interface/bridge/port","ip/address"}
+	out:=map[string]json.RawMessage{}
+	for _,ep:=range endpoints{v,e:=s.routerGet(r.Context(),d,ep);if e!=nil{out[ep]=json.RawMessage("null")}else{out[ep]=v}}
+	write(w,200,map[string]any{"items":out})
+}
+
+func (s *Server) deviceFirewall(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r);!ok{writeError(w,401,"authentication required");return}
+	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
+	out:=map[string]json.RawMessage{}
+	for _,table:=range []string{"filter","nat","mangle","address-list"}{v,e:=s.routerGet(r.Context(),d,"ip/firewall/"+table);if e!=nil{out[table]=json.RawMessage("null")}else{out[table]=v}}
+	write(w,200,map[string]any{"items":out})
+}
+
+func (s *Server) addFirewallRule(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r);!ok{writeError(w,401,"authentication required");return}
+	var in struct{Table string `json:"table"`;Chain string `json:"chain"`;Action string `json:"action"`;Protocol string `json:"protocol"`;DstPort string `json:"dst_port"`;SrcAddressList string `json:"src_address_list"`;InInterfaceList string `json:"in_interface_list"`;Comment string `json:"comment"`}
+	if !decode(w,r,&in){return}
+	chains:=map[string]map[string]bool{"filter":{"input":true,"forward":true,"output":true},"nat":{"srcnat":true,"dstnat":true},"mangle":{"prerouting":true,"input":true,"forward":true,"output":true,"postrouting":true}}
+	actions:=map[string]map[string]bool{"filter":{"accept":true,"drop":true,"reject":true,"fasttrack-connection":true,"jump":true,"log":true},"nat":{"masquerade":true,"src-nat":true,"dst-nat":true,"redirect":true,"netmap":true},"mangle":{"mark-connection":true,"mark-routing":true,"mark-packet":true,"change-mss":true,"change-dscp":true}}
+	if !chains[in.Table][in.Chain]||!actions[in.Table][in.Action]{writeError(w,400,"Nieprawidłowa tabela, chain lub action");return}
+	body:=map[string]string{"chain":in.Chain,"action":in.Action}
+	if in.Protocol!=""{if in.Protocol!="tcp"&&in.Protocol!="udp"&&in.Protocol!="icmp"{writeError(w,400,"Nieprawidłowy protokół");return};body["protocol"]=in.Protocol}
+	if in.DstPort!=""{if in.Protocol!="tcp"&&in.Protocol!="udp"{writeError(w,400,"Port docelowy wymaga TCP lub UDP");return};body["dst-port"]=in.DstPort}
+	if in.SrcAddressList!=""{body["src-address-list"]=in.SrcAddressList}
+	if in.InInterfaceList!=""{body["in-interface-list"]=in.InInterfaceList}
+	if in.Comment!=""{body["comment"]=in.Comment}
+	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
+	out,err:=s.routerWrite(r.Context(),d,http.MethodPut,"ip/firewall/"+in.Table,body)
+	if err!=nil{writeError(w,502,"Nie udało się dodać reguły: "+err.Error());return}
+	s.audit(r,"firewall.add",d.Name+" · "+in.Table+" · "+in.Chain+" "+in.Action)
+	write(w,201,map[string]any{"ok":true,"result":out})
+}
+
+func (s *Server) deleteFirewallRule(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r);!ok{writeError(w,401,"authentication required");return}
+	table:=r.PathValue("table");if table!="filter"&&table!="nat"&&table!="mangle"{writeError(w,400,"Nieprawidłowa tabela");return}
+	ruleID:=r.PathValue("ruleID");if ruleID==""||strings.ContainsAny(ruleID,"/?#"){writeError(w,400,"Nieprawidłowe ID reguły");return}
+	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
+	out,err:=s.routerWrite(r.Context(),d,http.MethodDelete,"ip/firewall/"+table+"/"+url.PathEscape(ruleID),nil)
+	if err!=nil{writeError(w,502,"Nie udało się usunąć reguły: "+err.Error());return}
+	s.audit(r,"firewall.delete",d.Name+" · "+table+" · "+ruleID)
+	write(w,200,map[string]any{"ok":true,"result":out})
+}
+
+func (s *Server) toggleInterface(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r);!ok{writeError(w,401,"authentication required");return}
+	var in struct{ID string `json:"id"`;Disabled bool `json:"disabled"`}
+	if !decode(w,r,&in){return}
+	if in.ID==""||strings.ContainsAny(in.ID,"/?#"){writeError(w,400,"Nieprawidłowe ID interfejsu");return}
+	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
+	out,err:=s.routerWrite(r.Context(),d,http.MethodPatch,"interface/"+url.PathEscape(in.ID),map[string]string{"disabled":strconv.FormatBool(in.Disabled)})
+	if err!=nil{writeError(w,502,"Nie udało się zmienić stanu interfejsu: "+err.Error());return}
+	s.audit(r,"interface.toggle",d.Name+" · "+in.ID+" · disabled="+strconv.FormatBool(in.Disabled))
+	write(w,200,map[string]any{"ok":true,"result":out})
 }
