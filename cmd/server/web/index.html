@@ -122,17 +122,43 @@
       <p class="scan-footnote">Skanowanie sprawdza wyłącznie wskazany zakres prywatny. Panel nie wykonuje logowania SSH ani nie zmienia konfiguracji wykrytych urządzeń.</p>
     </section>
     <section id="device-page" class="page hidden">
-      <div class="detail-top"><button id="back-devices" class="secondary">← Flota</button><div class="detail-actions"><button id="device-refresh" class="secondary">↻ Odczytaj stan</button><button id="device-backup" class="secondary">⇩ Utwórz backup</button><button id="device-restart" class="danger">↻ Restart</button><button id="device-delete" class="danger">Usuń urządzenie</button></div></div>
+      <div class="detail-top"><button id="back-devices" class="secondary">← Flota</button><div class="detail-actions"><button id="device-refresh" class="secondary">↻ Odczytaj stan</button><button id="device-backup" class="secondary">⇩ Backup</button><button id="device-restart" class="danger">↻ Restart</button><button id="device-delete" class="danger">Usuń</button></div></div>
       <div id="device-detail"></div>
-      <div class="detail-grid"><article class="panel"><h3>Interfejsy</h3><div id="interface-list">Wybierz urządzenie i odczytaj dane.</div></article><article class="panel"><h3>Parametry systemowe</h3><div id="resource-output" class="resource-summary">—</div></article></div>
-      <div class="detail-grid"><article class="panel"><h3>VLAN / Bridge / adresacja</h3><div id="network-output" class="network-summary">—</div></article><article class="panel"><h3>Reguły firewall</h3><div id="firewall-output">—</div></article></div>
-      <article class="panel firewall-editor"><h3>Dodaj regułę firewall</h3><form id="firewall-form">
-        <div class="form-row"><label>Tabela<select name="table"><option value="filter">Filter</option><option value="nat">NAT</option><option value="mangle">Mangle</option></select></label><label>Chain<input name="chain" value="input" required></label></div>
-        <div class="form-row"><label>Action<input name="action" value="drop" required></label><label>Protokół<select name="protocol"><option value="">Dowolny</option><option value="tcp">TCP</option><option value="udp">UDP</option><option value="icmp">ICMP</option></select></label></div>
-        <div class="form-row"><label>Port docelowy<input name="dst_port" placeholder="np. 23,21"></label><label>Lista źródłowa<input name="src_address_list" placeholder="np. blacklist"></label></div>
-        <div class="form-row"><label>Lista interfejsów<input name="in_interface_list" placeholder="np. WAN"></label><label>Komentarz<input name="comment" placeholder="Opis reguły"></label></div>
-        <div class="modal-actions"><button class="primary" type="submit">Dodaj regułę na urządzeniu</button></div><p id="firewall-error" class="error"></p>
-      </form></article>
+      <nav class="device-tabs" id="device-tabs" aria-label="Sekcje urządzenia">
+        <button type="button" class="active" data-device-tab="overview">Overview</button>
+        <button type="button" data-device-tab="interfaces">Interfaces</button>
+        <button type="button" data-device-tab="clients">Clients</button>
+        <button type="button" data-device-tab="routing">Routing</button>
+        <button type="button" data-device-tab="vpn">VPN</button>
+        <button type="button" data-device-tab="firewall">Firewall</button>
+        <button type="button" data-device-tab="security">Security</button>
+        <button type="button" data-device-tab="logs">Logs</button>
+        <button type="button" data-device-tab="backups">Backups</button>
+        <button type="button" data-device-tab="console">Console</button>
+      </nav>
+      <div class="device-tab-panels">
+        <section class="device-tab-panel" data-tab-panel="overview">
+          <div class="detail-grid"><article class="panel"><h3>Parametry systemowe</h3><div id="resource-output" class="resource-summary">—</div></article><article class="panel"><h3>VLAN / Bridge / adresacja</h3><div id="network-output" class="network-summary">—</div></article></div>
+        </section>
+        <section class="device-tab-panel hidden" data-tab-panel="interfaces"><article class="panel"><h3>Interfejsy</h3><div id="interface-list">Wybierz urządzenie i odczytaj dane.</div></article></section>
+        <section class="device-tab-panel hidden" data-tab-panel="clients"><article class="panel"><h3>Klienci i dzierżawy DHCP</h3><div id="clients-output" class="table-wrap">Odczytuję dane…</div></article></section>
+        <section class="device-tab-panel hidden" data-tab-panel="routing"><article class="panel"><h3>Tablica routingu</h3><div id="routing-output">Odczytuję dane…</div></article></section>
+        <section class="device-tab-panel hidden" data-tab-panel="vpn"><article class="panel"><h3>Tunele i sesje VPN</h3><div id="vpn-output">Odczytuję dane…</div></article></section>
+        <section class="device-tab-panel hidden" data-tab-panel="firewall">
+          <article class="panel"><h3>Reguły firewall</h3><div id="firewall-output">—</div></article>
+          <article class="panel firewall-editor"><h3>Dodaj regułę firewall</h3><form id="firewall-form">
+            <div class="form-row"><label>Tabela<select name="table"><option value="filter">Filter</option><option value="nat">NAT</option><option value="mangle">Mangle</option></select></label><label>Chain<input name="chain" value="input" required></label></div>
+            <div class="form-row"><label>Action<input name="action" value="drop" required></label><label>Protokół<select name="protocol"><option value="">Dowolny</option><option value="tcp">TCP</option><option value="udp">UDP</option><option value="icmp">ICMP</option></select></label></div>
+            <div class="form-row"><label>Port docelowy<input name="dst_port" placeholder="np. 23,21"></label><label>Lista źródłowa<input name="src_address_list" placeholder="np. blacklist"></label></div>
+            <div class="form-row"><label>Lista interfejsów<input name="in_interface_list" placeholder="np. WAN"></label><label>Komentarz<input name="comment" placeholder="Opis reguły"></label></div>
+            <div class="modal-actions"><button class="primary" type="submit">Dodaj regułę na urządzeniu</button></div><p id="firewall-error" class="error"></p>
+          </form></article>
+        </section>
+        <section class="device-tab-panel hidden" data-tab-panel="security"><article class="panel"><h3>Bezpieczeństwo urządzenia</h3><div id="device-security-output">Odczytuję usługi i reguły…</div></article></section>
+        <section class="device-tab-panel hidden" data-tab-panel="logs"><article class="panel"><h3>Dziennik RouterOS</h3><div id="device-logs-output">Odczytuję logi…</div></article></section>
+        <section class="device-tab-panel hidden" data-tab-panel="backups"><article class="panel"><div class="panel-heading"><h3>Kopie zapasowe</h3><button type="button" class="secondary" id="device-backup-tab">Utwórz backup</button></div><div id="device-backups-output">—</div></article></section>
+        <section class="device-tab-panel hidden" data-tab-panel="console"><article class="panel"><h3>Konsola — bezpieczne polecenia odczytowe</h3><p class="muted tiny">Panel nie wykonuje dowolnych poleceń tekstowych. Wybierz jedną z dozwolonych operacji odczytu.</p><div class="device-console-controls"><select id="device-console-command"><option value="/system resource print">Zasoby systemowe</option><option value="/system health print">Czujniki i zasilanie</option><option value="/interface print">Interfejsy</option><option value="/ip route print">Trasy</option><option value="/log print">Log urządzenia</option></select><button type="button" class="primary" id="device-console-run">Wykonaj odczyt</button></div><div id="device-console-output" class="command-results">Wybierz polecenie.</div></article></section>
+      </div>
     </section>
     <section id="security-page" class="page hidden">
       <div class="section-head"><div><h2>Bezpieczeństwo</h2><p>Przegląd wersji i konfiguracji usług na dodanych urządzeniach.</p></div><button id="security-refresh" class="secondary">↻ Sprawdź urządzenia</button></div>
