@@ -57,6 +57,14 @@
       <div class="detail-top"><button id="back-devices" class="secondary">← Flota</button><div class="detail-actions"><button id="device-refresh" class="secondary">↻ Odczytaj stan</button><button id="device-backup" class="secondary">⇩ Utwórz backup</button><button id="device-delete" class="danger">Usuń urządzenie</button></div></div>
       <div id="device-detail"></div>
       <div class="detail-grid"><article class="panel"><h3>Interfejsy</h3><div id="interface-list">Wybierz urządzenie i odczytaj dane.</div></article><article class="panel"><h3>Wynik odczytu RouterOS</h3><pre id="resource-output">—</pre></article></div>
+      <div class="detail-grid"><article class="panel"><h3>VLAN / Bridge / adresacja</h3><pre id="network-output">—</pre></article><article class="panel"><h3>Reguły firewall</h3><div id="firewall-output">—</div></article></div>
+      <article class="panel firewall-editor"><h3>Dodaj regułę firewall</h3><form id="firewall-form">
+        <div class="form-row"><label>Tabela<select name="table"><option value="filter">Filter</option><option value="nat">NAT</option><option value="mangle">Mangle</option></select></label><label>Chain<input name="chain" value="input" required></label></div>
+        <div class="form-row"><label>Action<input name="action" value="drop" required></label><label>Protokół<select name="protocol"><option value="">Dowolny</option><option value="tcp">TCP</option><option value="udp">UDP</option><option value="icmp">ICMP</option></select></label></div>
+        <div class="form-row"><label>Port docelowy<input name="dst_port" placeholder="np. 23,21"></label><label>Lista źródłowa<input name="src_address_list" placeholder="np. blacklist"></label></div>
+        <div class="form-row"><label>Lista interfejsów<input name="in_interface_list" placeholder="np. WAN"></label><label>Komentarz<input name="comment" placeholder="Opis reguły"></label></div>
+        <div class="modal-actions"><button class="primary" type="submit">Dodaj regułę na urządzeniu</button></div><p id="firewall-error" class="error"></p>
+      </form></article>
     </section>
     <section id="security-page" class="page hidden">
       <div class="section-head"><div><h2>Bezpieczeństwo</h2><p>Przegląd wersji i konfiguracji usług na dodanych urządzeniach.</p></div><button id="security-refresh" class="secondary">↻ Sprawdź urządzenia</button></div>
