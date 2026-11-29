@@ -27,6 +27,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Resolve and verify Go dependencies
+        run: go mod tidy
       - name: Test
         run: go test ./...
       - name: Build binary
