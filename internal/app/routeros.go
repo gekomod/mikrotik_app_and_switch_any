@@ -78,7 +78,7 @@ func (s *Server) testDevice(w http.ResponseWriter,r *http.Request) {
 	if !decode(w,r,&in) { return }
 	if in.Port==0 { in.Port=443 }
 	if in.Address=="" || in.Username=="" || in.Password=="" { writeError(w,400,"Podaj adres, login i hasło"); return }
-	d:=storedDevice{Name:in.Name,Address:in.Address,Port:in.Port,Username:in.Username,Password:[]byte(in.Password),TLSSkipVerify:in.TLSSkipVerify}
+	if in.Transport=="" { in.Transport="http" }; d:=storedDevice{Name:in.Name,Address:in.Address,Port:in.Port,Transport:in.Transport,Username:in.Username,Password:[]byte(in.Password),TLSSkipVerify:in.TLSSkipVerify}
 	data,err:=s.routerGet(r.Context(),d,"system/resource")
 	if err!=nil { writeError(w,502,"Test połączenia nieudany: "+err.Error()); return }
 	write(w,200,map[string]any{"ok":true,"resource":data})
@@ -211,7 +211,7 @@ func (s *Server) listLogs(w http.ResponseWriter,r *http.Request) {
 
 func (s *Server) routerExecute(ctx context.Context,d storedDevice,command string) (json.RawMessage,error) {
 	payload,err:=json.Marshal(map[string]string{"command":command}); if err!=nil{return nil,err}
-	u:=url.URL{Scheme:"https",Host:net.JoinHostPort(d.Address,strconv.Itoa(d.Port)),Path:"/rest/execute"}
+	scheme:="https"; if d.Transport=="http" || (d.Transport=="routeros-rest" && d.Port==80) { scheme="http" }; u:=url.URL{Scheme:scheme,Host:net.JoinHostPort(d.Address,strconv.Itoa(d.Port)),Path:"/rest/execute"}
 	req,err:=http.NewRequestWithContext(ctx,http.MethodPost,u.String(),bytes.NewReader(payload)); if err!=nil{return nil,err}
 	req.SetBasicAuth(d.Username,string(d.Password)); req.Header.Set("Content-Type","application/json"); req.Header.Set("Accept","application/json")
 	tr:=&http.Transport{TLSClientConfig:&tls.Config{MinVersion:tls.VersionTLS12,InsecureSkipVerify:d.TLSSkipVerify},ResponseHeaderTimeout:8*time.Second}
@@ -266,7 +266,7 @@ func (s *Server) routerWrite(ctx context.Context,d storedDevice,method,endpoint 
 	if strings.Contains(endpoint,"..")||strings.HasPrefix(endpoint,"/"){return nil,fmt.Errorf("invalid RouterOS endpoint")}
 	var body io.Reader
 	if payload!=nil {b,err:=json.Marshal(payload);if err!=nil{return nil,err};body=bytes.NewReader(b)}
-	u:=url.URL{Scheme:"https",Host:net.JoinHostPort(d.Address,strconv.Itoa(d.Port)),Path:"/rest/"+endpoint}
+	scheme:="https"; if d.Transport=="http" || (d.Transport=="routeros-rest" && d.Port==80) { scheme="http" }; u:=url.URL{Scheme:scheme,Host:net.JoinHostPort(d.Address,strconv.Itoa(d.Port)),Path:"/rest/"+endpoint}
 	req,err:=http.NewRequestWithContext(ctx,method,u.String(),body);if err!=nil{return nil,err}
 	req.SetBasicAuth(d.Username,string(d.Password));req.Header.Set("Accept","application/json")
 	if payload!=nil{req.Header.Set("Content-Type","application/json")}
