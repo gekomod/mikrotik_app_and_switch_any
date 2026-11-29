@@ -5,7 +5,7 @@ RUN apk add --no-cache build-base
 COPY go.mod ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=1 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/mikrotik-central ./cmd/server
+RUN go mod tidy && CGO_ENABLED=1 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/mikrotik-central ./cmd/server
 
 FROM alpine:3.21
 RUN apk add --no-cache ca-certificates tzdata && addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app
