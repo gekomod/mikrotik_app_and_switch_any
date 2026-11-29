@@ -10,7 +10,7 @@ Centralny panel zarządzania routerami MikroTik i przełącznikami. Backend Go, 
    docker compose up -d --build
    ```
 3. Otwórz `http://ADRES_SERWERA:3099`.
-4. Kreator pierwszego uruchomienia poprosi o utworzenie konta administratora (login i hasło minimum 12 znaków).
+4. Kreator pierwszego uruchomienia poprosi o utworzenie konta administratora (login i hasło minimum 8 znaków).
 
 Baza SQLite jest przechowywana w wolumenie Dockera `mikrotik_central_data` i przetrwa aktualizacje kontenera.
 
