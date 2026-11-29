@@ -111,7 +111,9 @@ func (s *Server) devices(w http.ResponseWriter,r *http.Request) {
 
 func (s *Server) static(w http.ResponseWriter,r *http.Request) {
 	if strings.HasPrefix(r.URL.Path,"/api/") { http.NotFound(w,r); return }
-	if r.URL.Path=="/" { r.URL.Path="/index.html" }
+	// Serve the directory root as-is. http.FileServer automatically serves
+	// index.html for directories; rewriting "/" to "/index.html" causes
+	// FileServer to redirect back to "./", creating a redirect loop.
 	s.web.ServeHTTP(w,r)
 }
 
