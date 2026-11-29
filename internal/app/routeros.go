@@ -71,6 +71,7 @@ func (s *Server) addDevice(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) testDevice(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
 	var in deviceInput
 	if !decode(w,r,&in) { return }
 	if in.Port==0 { in.Port=443 }
@@ -113,7 +114,12 @@ func (s *Server) deviceResource(w http.ResponseWriter,r *http.Request) {
 	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
 	d,err:=s.readDevice(r.PathValue("id")); if err!=nil { writeError(w,404,"Urządzenie nie istnieje"); return }
 	data,err:=s.routerGet(r.Context(),d,"system/resource"); if err!=nil { writeError(w,502,err.Error()); return }
-	_,_=s.db.Exec("UPDATE devices SET status='online',last_seen=CURRENT_TIMESTAMP WHERE id=?",d.ID)
+	var fields []map[string]any
+	if json.Unmarshal(data,&fields)==nil && len(fields)>0 {
+		_,_=s.db.Exec("UPDATE devices SET status='online',last_seen=CURRENT_TIMESTAMP,model=?,routeros_version=? WHERE id=?",fmt.Sprint(fields[0]["board-name"]),fmt.Sprint(fields[0]["version"]),d.ID)
+	} else {
+		_,_=s.db.Exec("UPDATE devices SET status='online',last_seen=CURRENT_TIMESTAMP WHERE id=?",d.ID)
+	}
 	write(w,200,map[string]any{"resource":data})
 }
 
@@ -153,13 +159,26 @@ func (s *Server) createBackup(w http.ResponseWriter,r *http.Request) {
 	data,err:=s.routerGet(r.Context(),d,"export"); if err!=nil { writeError(w,502,"Eksport konfiguracji nieudany: "+err.Error()); return }
 	dir:=filepath.Join(s.dataDir,"backups"); if err=os.MkdirAll(dir,0700); err!=nil { writeError(w,500,"Nie można utworzyć katalogu backupów"); return }
 	name:=fmt.Sprintf("%d-%s-%s.rsc",d.ID,time.Now().Format("20060102-150405"),safeName(d.Name))
-	if err=os.WriteFile(filepath.Join(dir,name),[]byte(*dataString(data)),0600); err!=nil { writeError(w,500,"Nie można zapisać backupu"); return }
+	var exportText string
+	if json.Unmarshal(data,&exportText)==nil { data=[]byte(exportText) }
+	if err=os.WriteFile(filepath.Join(dir,name),data,0600); err!=nil { writeError(w,500,"Nie można zapisać backupu"); return }
 	s.audit(r,"backup.create",d.Name+" → "+name)
 	write(w,201,map[string]any{"ok":true,"filename":name})
 }
 
-func dataString(b []byte) *string { v:=string(b); return &v }
 func safeName(s string) string { s=strings.ToLower(s); var b strings.Builder; for _,r:=range s { if r>='a'&&r<='z'||r>='0'&&r<='9'||r=='-'||r=='_' { b.WriteRune(r) } else if r==' ' { b.WriteByte('-') } }; if b.Len()==0{return "device"}; return b.String() }
+
+func (s *Server) downloadBackup(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
+	name:=r.PathValue("filename")
+	if name=="" || filepath.Base(name)!=name || strings.Contains(name,"..") { writeError(w,400,"Nieprawidłowa nazwa pliku"); return }
+	path:=filepath.Join(s.dataDir,"backups",name)
+	data,err:=os.ReadFile(path); if err!=nil { http.NotFound(w,r); return }
+	w.Header().Set("Content-Type","application/octet-stream")
+	w.Header().Set("Content-Disposition",fmt.Sprintf("attachment; filename=%q",name))
+	w.Header().Set("X-Content-Type-Options","nosniff")
+	w.WriteHeader(http.StatusOK); _,_=w.Write(data)
+}
 
 func (s *Server) listBackups(w http.ResponseWriter,r *http.Request) {
 	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
