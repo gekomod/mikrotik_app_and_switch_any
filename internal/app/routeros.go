@@ -25,6 +25,7 @@ type deviceInput struct {
 	Password string `json:"password"`
 	Location string `json:"location"`
 	TLSSkipVerify bool `json:"tls_skip_verify"`
+	Transport string `json:"transport"`
 }
 
 type storedDevice struct {
@@ -63,9 +64,9 @@ func (s *Server) addDevice(w http.ResponseWriter, r *http.Request) {
 	in.Name=strings.TrimSpace(in.Name); in.Address=strings.TrimSpace(in.Address); in.Username=strings.TrimSpace(in.Username)
 	if in.Name=="" || in.Address=="" || in.Username=="" || in.Password=="" { writeError(w,400,"Nazwa, adres, login i hasło są wymagane"); return }
 	if net.ParseIP(in.Address)==nil && (strings.ContainsAny(in.Address," /?#") || len(in.Address)>253) { writeError(w,400,"Nieprawidłowy adres hosta"); return }
-	if in.Port==0 { in.Port=443 }; if in.Port<1 || in.Port>65535 { writeError(w,400,"Nieprawidłowy port"); return }
+	if in.Transport=="" { in.Transport="http" }; if in.Transport!="http" && in.Transport!="https" { writeError(w,400,"Transport musi być HTTP lub HTTPS"); return }; if in.Port==0 { if in.Transport=="http" { in.Port=80 } else { in.Port=443 } }; if in.Port<1 || in.Port>65535 { writeError(w,400,"Nieprawidłowy port"); return }
 	encrypted,err:=seal(s.key,[]byte(in.Password)); if err!=nil { writeError(w,500,"Nie można zaszyfrować hasła"); return }
-	_,err=s.db.Exec(`INSERT INTO devices(name,address,port,transport,location,username,encrypted_password,tls_skip_verify,status) VALUES(?,?,?,'routeros-rest',?,?,?,?,'unknown')`,in.Name,in.Address,in.Port,in.Location,in.Username,encrypted,boolInt(in.TLSSkipVerify))
+	_,err=s.db.Exec(`INSERT INTO devices(name,address,port,transport,location,username,encrypted_password,tls_skip_verify,status) VALUES(?,?,?,?,?,?,?,?,'unknown')`,in.Name,in.Address,in.Port,in.Transport,in.Location,in.Username,encrypted,boolInt(in.TLSSkipVerify))
 	if err!=nil { writeError(w,409,"Urządzenie o takim adresie i porcie już istnieje"); return }
 	s.audit(r,"device.add",in.Name+" ("+in.Address+")")
 	write(w,201,map[string]any{"ok":true})
@@ -89,6 +90,7 @@ func (s *Server) routerGet(ctx context.Context,d storedDevice, endpoint string) 
 	if d.Transport=="snmp" { return nil,fmt.Errorf("SNMP nie jest jeszcze obsługiwany przez ten konektor") }
 	if strings.Contains(endpoint,"..") || strings.HasPrefix(endpoint,"/") { return nil,fmt.Errorf("invalid RouterOS endpoint") }
 	scheme:="https"
+	if d.Transport=="http" || (d.Transport=="routeros-rest" && d.Port==80) { scheme="http" }
 	u:=url.URL{Scheme:scheme,Host:net.JoinHostPort(d.Address,strconv.Itoa(d.Port)),Path:"/rest/"+endpoint}
 	req,err:=http.NewRequestWithContext(ctx,http.MethodGet,u.String(),nil); if err!=nil{return nil,err}
 	req.SetBasicAuth(d.Username,string(d.Password)); req.Header.Set("Accept","application/json")
