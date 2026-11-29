@@ -77,7 +77,7 @@
   <div class="fleet-table-card">
     <div class="fleet-table-scroll">
       <div class="fleet-table">
-        <div class="fleet-table-head"><span></span><span>Urządzenie</span><span>Połączenie</span><span>RouterOS</span><span>Płyta / model</span><span>Adres IP</span><span>Lokalizacja</span><span>Ostatnio widziany</span><span></span></div>
+        <div class="fleet-table-head"><span></span><span>Urządzenie</span><span>Połączenie</span><span>RouterOS</span><span>Płyta / model</span><span>CPU</span><span>RAM</span><span>Temp.</span><span>Napięcie</span><span>Uptime</span><span></span></div>
         <div class="fleet-group"><span>⌄</span><b>Wszystkie urządzenia</b><small id="fleet-group-count">0</small></div>
         <div id="overview-devices"><div class="fleet-empty">Nie dodano jeszcze urządzeń. Dodaj MikroTik lub wyszukaj go w sieci.</div></div>
       </div>
@@ -124,7 +124,7 @@
     <section id="device-page" class="page hidden">
       <div class="detail-top"><button id="back-devices" class="secondary">← Flota</button><div class="detail-actions"><button id="device-refresh" class="secondary">↻ Odczytaj stan</button><button id="device-backup" class="secondary">⇩ Utwórz backup</button><button id="device-restart" class="danger">↻ Restart</button><button id="device-delete" class="danger">Usuń urządzenie</button></div></div>
       <div id="device-detail"></div>
-      <div class="detail-grid"><article class="panel"><h3>Interfejsy</h3><div id="interface-list">Wybierz urządzenie i odczytaj dane.</div></article><article class="panel"><h3>Wynik odczytu RouterOS</h3><div id="resource-output" class="resource-summary">—</div></article></div>
+      <div class="detail-grid"><article class="panel"><h3>Interfejsy</h3><div id="interface-list">Wybierz urządzenie i odczytaj dane.</div></article><article class="panel"><h3>Parametry systemowe</h3><div id="resource-output" class="resource-summary">—</div></article></div>
       <div class="detail-grid"><article class="panel"><h3>VLAN / Bridge / adresacja</h3><div id="network-output" class="network-summary">—</div></article><article class="panel"><h3>Reguły firewall</h3><div id="firewall-output">—</div></article></div>
       <article class="panel firewall-editor"><h3>Dodaj regułę firewall</h3><form id="firewall-form">
         <div class="form-row"><label>Tabela<select name="table"><option value="filter">Filter</option><option value="nat">NAT</option><option value="mangle">Mangle</option></select></label><label>Chain<input name="chain" value="input" required></label></div>
