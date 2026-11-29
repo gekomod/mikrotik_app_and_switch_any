@@ -68,7 +68,7 @@ func (s *Server) setupComplete(w http.ResponseWriter, r *http.Request) {
 	if _,err=tx.Exec("INSERT INTO users(username,password_hash,role) VALUES(?,?, 'admin')",in.Username,string(hash)); err!=nil { writeError(w,500,"Nie udało się utworzyć administratora"); return }
 	_,_ = tx.Exec("INSERT OR REPLACE INTO settings(key,value) VALUES('setup_completed','true')")
 	if err=tx.Commit(); err!=nil { writeError(w,500,"Nie udało się zapisać konfiguracji"); return }
-	s.createSession(w,in.Username)
+	s.createSession(w,in.Username,r.TLS!=nil)
 	write(w,201,map[string]any{"ok":true,"username":in.Username})
 }
 
@@ -115,10 +115,10 @@ func (s *Server) static(w http.ResponseWriter,r *http.Request) {
 	s.web.ServeHTTP(w,r)
 }
 
-func (s *Server) createSession(w http.ResponseWriter,username string) {
+func (s *Server) createSession(w http.ResponseWriter,username string,secure bool) {
 	token:=randomToken()
 	s.mu.Lock(); s.sessions[token]=username; s.mu.Unlock()
-	http.SetCookie(w,&http.Cookie{Name:"mc_session",Value:token,Path:"/",HttpOnly:true,Secure:false,SameSite:http.SameSiteStrictMode,Expires:time.Now().Add(12*time.Hour),MaxAge:43200})
+	http.SetCookie(w,&http.Cookie{Name:"mc_session",Value:token,Path:"/",HttpOnly:true,Secure:secure,SameSite:http.SameSiteStrictMode,Expires:time.Now().Add(12*time.Hour),MaxAge:43200})
 }
 
 func (s *Server) sessionUser(r *http.Request)(string,bool){
