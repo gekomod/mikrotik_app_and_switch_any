@@ -36,7 +36,7 @@ async function refreshDevice(){
   $("network-output").textContent=JSON.stringify(network.items,null,2);
   const fw=firewall.items||{};
   $("firewall-output").innerHTML=["filter","nat","mangle"].map(table=>{
-   let rows=[];try{rows=JSON.parse(fw[table]||"[]")}catch{}
+   let rows=[];try{rows=Array.isArray(fw[table])?fw[table]:JSON.parse(fw[table]||"[]")}catch{}
    return '<h4>'+table.toUpperCase()+'</h4>'+(rows.length?'<div class="table-wrap"><table><thead><tr><th>Chain</th><th>Action</th><th>Match</th><th>Komentarz</th><th></th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHTML(x.chain)+'</td><td>'+escapeHTML(x.action)+'</td><td>'+escapeHTML([x.protocol,x["dst-port"],x["src-address-list"],x["in-interface-list"]].filter(Boolean).join(" · "))+'</td><td>'+escapeHTML(x.comment)+'</td><td><button class="danger small" data-firewall-delete="'+escapeHTML(x[".id"]||"")+'" data-firewall-table="'+table+'">Usuń</button></td></tr>').join("")+'</tbody></table></div>':'<p class="muted tiny">Brak reguł lub brak uprawnień do odczytu.</p>');
   }).join("");
   await loadDevices();
