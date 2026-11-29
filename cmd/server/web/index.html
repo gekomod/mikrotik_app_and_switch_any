@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f2f2f3"><title>MikroTik Central</title>
+<meta name="theme-color" content="#ffffff"><title>MikroTik Central</title>
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
@@ -22,7 +22,7 @@
   <form id="login-form"><label>Login<input name="username" autocomplete="username" required></label><label>Hasło<input name="password" type="password" autocomplete="current-password" required></label><button class="primary">Zaloguj się <span>→</span></button><p id="login-error" class="error"></p></form>
 </section>
 <div id="app-view" class="shell hidden">
-  <aside class="sidebar">
+  <aside class="topbar">
     <div class="brand"><div class="brand-mark">MC</div><div><b>MikroTik Central</b><small>Network controller</small></div></div>
     <nav id="main-nav">
       <a href="#overview" data-page="overview" class="active"><span>▦</span> Przegląd</a>
@@ -125,7 +125,7 @@
 <div id="device-modal" class="modal hidden"><div class="modal-card"><div class="modal-head"><div><p class="eyebrow">NOWE URZĄDZENIE</p><h2>Dodaj MikroTik</h2></div><button id="modal-close" class="icon-btn" aria-label="Zamknij">×</button></div>
 <form id="device-form">
 <label>Nazwa urządzenia<input name="name" required placeholder="np. gw-dom"></label>
-<div class="form-row"><label>Adres IP / host<input name="address" required placeholder="192.168.1.1"></label><label>Port HTTPS<input name="port" type="number" min="1" max="65535" value="443" required></label></div>
+<div class="form-row"><label>Adres IP / host<input name="address" required placeholder="192.168.1.1"></label><label>Port HTTP<input name="port" type="number" min="1" max="65535" value="80" required></label></div>
 <div class="form-row"><label>Login RouterOS<input name="username" required autocomplete="off"></label><label>Hasło RouterOS<input name="password" type="password" required autocomplete="new-password"></label></div>
 <label>Lokalizacja<input name="location" placeholder="np. Serwerownia / Chybie"></label>
 <label class="check-label"><input name="tls_skip_verify" type="checkbox"> Akceptuj certyfikat TLS urządzenia (np. self-signed)</label>
