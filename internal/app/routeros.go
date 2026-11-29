@@ -123,7 +123,8 @@ func (s *Server) deviceResource(w http.ResponseWriter,r *http.Request) {
 	} else {
 		_,_=s.db.Exec("UPDATE devices SET status='online',last_seen=CURRENT_TIMESTAMP WHERE id=?",d.ID)
 	}
-	write(w,200,map[string]any{"resource":data})
+	health,_:=s.routerGet(r.Context(),d,"system/health")
+	write(w,200,map[string]any{"resource":data,"health":health})
 }
 
 func (s *Server) deviceInterfaces(w http.ResponseWriter,r *http.Request) {
