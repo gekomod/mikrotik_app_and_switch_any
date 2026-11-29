@@ -324,3 +324,39 @@ label{color:var(--color-neutral-700)}
 .metric-bar i{display:block;height:100%;background:var(--color-accent);border-radius:4px}
 @media(max-width:1000px){.device-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.device-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.device-info-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.device-info-strip>div:nth-child(3n){border-right:1px solid var(--color-neutral-200)}.device-info-strip>div:nth-child(2n){border-right:0}.device-info-strip>div:nth-last-child(-n+3){border-bottom:1px solid var(--color-neutral-200)}.device-info-strip>div:nth-last-child(-n+2){border-bottom:0}}
+
+/* MikroTik device workspace: compact header, non-overlapping metric cards and horizontal tabs */
+#device-page{min-width:0}
+#device-detail{display:grid;gap:14px;min-width:0}
+.device-heading{min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:18px 20px;background:#fff;border:1px solid var(--color-neutral-200);border-radius:12px}
+.device-heading-main{display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 420px}
+.device-heading-main>div{min-width:0}
+.device-heading-main h2{margin:0;font-size:22px;line-height:1.2;overflow-wrap:anywhere}
+.device-heading-main p{margin:5px 0 0;color:var(--color-neutral-600);font-size:12px;overflow-wrap:anywhere}
+.device-heading-meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--color-neutral-600);font-size:12px}
+.device-heading-meta b{color:var(--color-text)}
+.device-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;min-width:0}
+.device-metric{min-width:0;min-height:112px;padding:14px;background:#fff;border:1px solid var(--color-neutral-200);border-radius:12px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.device-metric strong{font-size:clamp(21px,2vw,28px);line-height:1.2;overflow-wrap:anywhere}
+.device-info-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));min-width:0;overflow:hidden;background:#fff;border:1px solid var(--color-neutral-200);border-radius:12px}
+.device-info-strip>div{min-width:0;padding:10px 14px;border-right:1px solid var(--color-neutral-200);border-bottom:1px solid var(--color-neutral-200)}
+.device-info-strip>div:nth-child(3n){border-right:0}
+.device-info-strip>div:nth-last-child(-n+3){border-bottom:0}
+.device-info-strip b{overflow-wrap:anywhere}
+.device-tabs{display:flex;align-items:center;gap:3px;min-width:0;overflow-x:auto;padding:5px;background:#fff;border:1px solid var(--color-neutral-200);border-radius:11px;scrollbar-width:thin}
+.device-tabs button{flex:0 0 auto;min-height:36px;padding:0 13px;border:0;border-radius:7px;background:transparent;color:var(--color-neutral-700);font:500 13px var(--font-body);cursor:pointer;white-space:nowrap}
+.device-tabs button:hover{background:var(--color-neutral-100)}
+.device-tabs button.active{background:var(--color-accent-100);color:var(--color-accent-800);font-weight:650}
+.device-tab-panels{min-width:0}
+.device-tab-panel{display:grid;gap:14px;min-width:0}
+.device-tab-panel>.panel{min-width:0;overflow:hidden}
+.device-tab-panel .detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}
+.device-tab-panel .panel h3{margin-top:0}
+.device-console-controls{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.device-console-controls select{min-width:240px;flex:1}
+.backup-line{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--color-neutral-200)}
+.backup-line span{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
+.backup-line small{color:var(--color-neutral-600)}
+@media(max-width:1050px){.device-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.device-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.device-info-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.device-info-strip>div:nth-child(3n){border-right:1px solid var(--color-neutral-200)}.device-info-strip>div:nth-child(2n){border-right:0}.device-info-strip>div:nth-last-child(-n+3){border-bottom:1px solid var(--color-neutral-200)}.device-info-strip>div:nth-last-child(-n+2){border-bottom:0}.device-tab-panel .detail-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:440px){.device-metrics{grid-template-columns:minmax(0,1fr)}.device-heading{padding:14px}.device-tabs button{padding:0 10px}}
