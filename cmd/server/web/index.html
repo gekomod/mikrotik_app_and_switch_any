@@ -117,15 +117,15 @@
       </div>
       <article class="panel scan-results">
         <div class="scan-results-head"><div><h3>Wykryte urządzenia</h3><p id="scan-results-caption">Wyniki skanowania pojawią się tutaj</p></div><input id="scan-filter" class="scan-filter" placeholder="Filtruj wyniki…"></div>
-        <div class="table-wrap scan-table-wrap"><table class="scan-table"><thead><tr><th>IP</th><th>Identity</th><th>Board / Model</th><th>RouterOS</th><th>SSH</th><th>REST</th><th>Method</th><th>Last seen</th><th>Found by</th><th>Status</th><th>Akcja</th></tr></thead><tbody id="scan-results"><tr><td colspan="11" class="scan-empty">Uruchom skanowanie, aby znaleźć urządzenia w sieci.</td></tr></tbody></table></div>
+        <div class="table-wrap scan-table-wrap"><table class="scan-table"><thead><tr><th>Adres IP</th><th>Nazwa urządzenia</th><th>Model</th><th>RouterOS</th><th>Usługi</th><th>Status</th><th>Akcja</th></tr></thead><tbody id="scan-results"><tr><td colspan="7" class="scan-empty">Uruchom skanowanie, aby znaleźć urządzenia w sieci.</td></tr></tbody></table></div>
       </article>
       <p class="scan-footnote">Skanowanie sprawdza wyłącznie wskazany zakres prywatny. Panel nie wykonuje logowania SSH ani nie zmienia konfiguracji wykrytych urządzeń.</p>
     </section>
     <section id="device-page" class="page hidden">
       <div class="detail-top"><button id="back-devices" class="secondary">← Flota</button><div class="detail-actions"><button id="device-refresh" class="secondary">↻ Odczytaj stan</button><button id="device-backup" class="secondary">⇩ Utwórz backup</button><button id="device-restart" class="danger">↻ Restart</button><button id="device-delete" class="danger">Usuń urządzenie</button></div></div>
       <div id="device-detail"></div>
-      <div class="detail-grid"><article class="panel"><h3>Interfejsy</h3><div id="interface-list">Wybierz urządzenie i odczytaj dane.</div></article><article class="panel"><h3>Wynik odczytu RouterOS</h3><pre id="resource-output">—</pre></article></div>
-      <div class="detail-grid"><article class="panel"><h3>VLAN / Bridge / adresacja</h3><pre id="network-output">—</pre></article><article class="panel"><h3>Reguły firewall</h3><div id="firewall-output">—</div></article></div>
+      <div class="detail-grid"><article class="panel"><h3>Interfejsy</h3><div id="interface-list">Wybierz urządzenie i odczytaj dane.</div></article><article class="panel"><h3>Wynik odczytu RouterOS</h3><div id="resource-output" class="resource-summary">—</div></article></div>
+      <div class="detail-grid"><article class="panel"><h3>VLAN / Bridge / adresacja</h3><div id="network-output" class="network-summary">—</div></article><article class="panel"><h3>Reguły firewall</h3><div id="firewall-output">—</div></article></div>
       <article class="panel firewall-editor"><h3>Dodaj regułę firewall</h3><form id="firewall-form">
         <div class="form-row"><label>Tabela<select name="table"><option value="filter">Filter</option><option value="nat">NAT</option><option value="mangle">Mangle</option></select></label><label>Chain<input name="chain" value="input" required></label></div>
         <div class="form-row"><label>Action<input name="action" value="drop" required></label><label>Protokół<select name="protocol"><option value="">Dowolny</option><option value="tcp">TCP</option><option value="udp">UDP</option><option value="icmp">ICMP</option></select></label></div>
@@ -153,7 +153,7 @@
     </section>
     <section id="commands-page" class="page hidden">
       <div class="section-head"><div><h2>Komendy</h2><p>Bezpieczne szablony poleceń tylko do odczytu. Dowolne polecenia modyfikujące konfigurację są blokowane.</p></div></div>
-      <article class="panel command-panel"><label>Urządzenie<select id="command-device"></select></label><label>Szablon<select id="command-template"><option value="/system resource print">Wersja, uptime i zasoby</option><option value="/system health print">Stan urządzenia / health</option><option value="/interface print">Lista interfejsów</option><option value="/ip address print">Adresy IP</option><option value="/ip route print">Tablica routingu</option><option value="/ip firewall filter print">Reguły firewall filter</option><option value="/interface bridge print">Bridge</option><option value="/interface vlan print">VLAN</option><option value="/log print">Log urządzenia</option></select></label><button id="run-command" class="primary">Uruchom polecenie</button><pre id="command-output">Wybierz urządzenie i szablon.</pre></article>
+      <article class="panel command-panel"><label>Urządzenie<select id="command-device"></select></label><label>Szablon<select id="command-template"><option value="/system resource print">Wersja, uptime i zasoby</option><option value="/system health print">Stan urządzenia / health</option><option value="/interface print">Lista interfejsów</option><option value="/ip address print">Adresy IP</option><option value="/ip route print">Tablica routingu</option><option value="/ip firewall filter print">Reguły firewall filter</option><option value="/interface bridge print">Bridge</option><option value="/interface vlan print">VLAN</option><option value="/log print">Log urządzenia</option></select></label><button id="run-command" class="primary">Uruchom polecenie</button><div id="command-output" class="command-results">Wybierz urządzenie i rodzaj informacji.</div></article>
     </section>
     <footer>MIKROTIK CENTRAL <span>Bezpieczne zarządzanie infrastrukturą</span></footer>
   </main>
@@ -166,7 +166,7 @@
 <label>Lokalizacja<input name="location" placeholder="np. Serwerownia / Chybie"></label>
 <label class="check-label"><input name="tls_skip_verify" type="checkbox"> Akceptuj certyfikat TLS urządzenia (dotyczy HTTPS)</label>
 <p class="muted tiny">Dane logowania są szyfrowane w bazie panelu. Uwaga: przy HTTP połączenie z routerem nie szyfruje ruchu ani danych logowania — używaj go wyłącznie w zaufanej sieci zarządzającej.</p>
-<div class="modal-actions"><button type="button" id="test-device" class="secondary">Testuj połączenie</button><button type="submit" class="primary">Zapisz urządzenie</button></div><p id="device-form-error" class="error"></p><pre id="test-output" class="test-output hidden"></pre>
+<div class="modal-actions"><button type="button" id="test-device" class="secondary">Testuj połączenie</button><button type="submit" class="primary">Zapisz urządzenie</button></div><p id="device-form-error" class="error"></p><div id="test-output" class="test-output hidden resource-summary"></div>
 </form></div></div>
 <div id="toast" class="toast hidden" role="status"></div>
 <script src="/app.js" defer></script>
