@@ -114,7 +114,7 @@ func (s *Server) deleteDevice(w http.ResponseWriter,r *http.Request) {
 func (s *Server) deviceResource(w http.ResponseWriter,r *http.Request) {
 	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
 	d,err:=s.readDevice(r.PathValue("id")); if err!=nil { writeError(w,404,"Urządzenie nie istnieje"); return }
-	data,err:=s.routerGet(r.Context(),d,"system/resource"); if err!=nil { writeError(w,502,err.Error()); return }
+	data,err:=s.routerGet(r.Context(),d,"system/resource"); if err!=nil { _,_=s.db.Exec("UPDATE devices SET status='offline' WHERE id=?",d.ID); writeError(w,502,err.Error()); return }
 	var fields []map[string]any
 	if json.Unmarshal(data,&fields)==nil && len(fields)>0 {
 		_,_=s.db.Exec("UPDATE devices SET status='online',last_seen=CURRENT_TIMESTAMP,model=?,routeros_version=? WHERE id=?",fmt.Sprint(fields[0]["board-name"]),fmt.Sprint(fields[0]["version"]),d.ID)
