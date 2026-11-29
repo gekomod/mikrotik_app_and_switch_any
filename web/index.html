@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827"><title>MikroTik Central</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">MC</div><div><b>MikroTik Central</b><small>Network controller</small></div></div>
+    <nav><a class="active" href="#"><span>▦</span> Przegląd</a><a href="#"><span>◈</span> Urządzenia</a><a href="#"><span>⌘</span> Topologia sieci</a><a href="#"><span>⌁</span> Monitoring</a><a href="#"><span>⚙</span> Konfiguracja</a><a href="#"><span>▤</span> Kopie zapasowe</a><a href="#"><span>◷</span> Zdarzenia i logi</a></nav>
+    <div class="side-bottom"><span class="dot"></span> Kontroler lokalny <small>v0.1.0 · port 3099</small></div>
+  </aside>
+  <main class="main">
+    <header><div><p class="eyebrow">CENTRUM ZARZĄDZANIA</p><h1 id="page-title">Przegląd infrastruktury</h1></div><div class="header-right"><span class="live"><i></i> System gotowy</span><div class="avatar">A</div></div></header>
+    <section id="setup-view" class="setup-card hidden">
+      <div class="setup-icon">✦</div><p class="eyebrow">PIERWSZE URUCHOMIENIE</p><h2>Skonfiguruj MikroTik Central</h2>
+      <p class="muted">Utwórz konto administratora. Kreator jest dostępny tylko do momentu zakończenia konfiguracji.</p>
+      <form id="setup-form">
+        <label>Login administratora<input name="username" minlength="3" maxlength="64" autocomplete="username" required placeholder="np. admin"></label>
+        <label>Hasło<input name="password" type="password" minlength="12" autocomplete="new-password" required placeholder="Minimum 12 znaków"></label>
+        <label>Powtórz hasło<input name="confirm_password" type="password" minlength="12" autocomplete="new-password" required placeholder="Wpisz hasło ponownie"></label>
+        <div class="notice">Użyj unikalnego, mocnego hasła. Konto otrzyma uprawnienia administratora.</div>
+        <button class="primary" type="submit">Utwórz administratora <span>→</span></button><p id="setup-error" class="error"></p>
+      </form>
+    </section>
+    <section id="login-view" class="setup-card hidden">
+      <div class="setup-icon">⌑</div><p class="eyebrow">BEZPIECZNY DOSTĘP</p><h2>Zaloguj się</h2><p class="muted">Zaloguj się do centralnego panelu zarządzania siecią.</p>
+      <form id="login-form"><label>Login<input name="username" autocomplete="username" required></label><label>Hasło<input name="password" type="password" autocomplete="current-password" required></label><button class="primary">Zaloguj się <span>→</span></button><p id="login-error" class="error"></p></form>
+    </section>
+    <section id="dashboard-view" class="hidden">
+      <div class="welcome"><div><h2>Witaj w MikroTik Central</h2><p>Centralne zarządzanie routerami i przełącznikami z jednego miejsca.</p></div><button id="logout" class="secondary">Wyloguj</button></div>
+      <div class="stats">
+        <article class="stat"><div class="stat-top"><span>Wszystkie urządzenia</span><b>◈</b></div><strong id="total">0</strong><small>Routery i przełączniki</small></article>
+        <article class="stat"><div class="stat-top"><span>Online</span><b class="green">●</b></div><strong id="online">0</strong><small>Aktywne połączenia</small></article>
+        <article class="stat"><div class="stat-top"><span>Offline</span><b class="red">●</b></div><strong id="offline">0</strong><small>Wymagają uwagi</small></article>
+        <article class="stat"><div class="stat-top"><span>Monitoring</span><b>⌁</b></div><strong>—</strong><small>Uruchomimy w kolejnym etapie</small></article>
+      </div>
+      <div class="section-head"><div><h2>Ostatnie urządzenia</h2><p>Lista zarejestrowanych urządzeń</p></div><span class="pill">Wkrótce</span></div>
+      <div class="empty"><div class="empty-icon">◈</div><b>Nie dodano jeszcze urządzeń</b><p>W kolejnym etapie dodamy formularz rejestracji MikroTików, test połączenia RouterOS API i monitoring.</p></div>
+      <footer>MIKROTIK CENTRAL <span>Bezpieczne zarządzanie infrastrukturą</span></footer>
+    </section>
+  </main>
+</div>
+<script src="/app.js" defer></script>
+</body></html>
