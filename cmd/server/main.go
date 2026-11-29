@@ -27,7 +27,9 @@ func main() {
 	db.SetMaxIdleConns(1)
 	if err := app.Migrate(db); err != nil { log.Fatal(err) }
 
-	handler := app.New(db, webFS)
+	key, err := app.LoadOrCreateKey(dataDir)
+	if err != nil { log.Fatal(err) }
+	handler := app.New(db, webFS, key, dataDir)
 	addr := env("APP_ADDR", ":3099")
 	server := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 5*time.Second, ReadTimeout: 15*time.Second, WriteTimeout: 30*time.Second, IdleTimeout: 60*time.Second}
 	log.Printf("MikroTik Central listening on %s; database: %s", addr, dbPath)
