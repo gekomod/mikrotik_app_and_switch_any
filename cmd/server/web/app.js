@@ -1,14 +1,40 @@
 const $=id=>document.getElementById(id);
-let devices=[],currentDevice=null,currentPage="overview",toastTimer=null,updateResults={},checkedUpdates={};
+let devices=[],currentDevice=null,currentPage="overview",toastTimer=null,updateResults={},checkedUpdates={},scanResults=[],scanConfig={};
 async function api(path,options={}){const r=await fetch(path,{credentials:"same-origin",headers:{"Content-Type":"application/json",...(options.headers||{})},...options});let data={};try{data=await r.json()}catch{}if(!r.ok)throw new Error(data.error||"Wystąpił błąd");return data}
 function show(id){["setup-view","login-view","app-view"].forEach(x=>$(x).classList.toggle("hidden",x!==id))}
 function notify(msg){const el=$("toast");el.textContent=msg;el.classList.remove("hidden");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add("hidden"),3200)}
 function escapeHTML(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function date(v){if(!v)return "—";const d=new Date(v);return isNaN(d)?String(v):d.toLocaleString("pl-PL")}
-function page(name){currentPage=name;document.querySelectorAll(".page").forEach(x=>x.classList.add("hidden"));const el=$(name+"-page");if(el)el.classList.remove("hidden");document.querySelectorAll("#main-nav a").forEach(a=>a.classList.toggle("active",a.dataset.page===name));const titles={overview:"Przegląd infrastruktury",devices:"Flota urządzeń",security:"Bezpieczeństwo",upgrades:"Aktualizacje",backups:"Kopie zapasowe",logs:"Zdarzenia i logi",commands:"Komendy"};$("page-title").textContent=titles[name]||"MikroTik Central";if(name==="backups")loadBackups();if(name==="logs")loadLogs();if(name==="security"||name==="upgrades")renderVersionViews();if(name==="commands")fillCommandDevices();location.hash=name}
+function page(name){currentPage=name;document.querySelectorAll(".page").forEach(x=>x.classList.add("hidden"));const el=$(name+"-page");if(el)el.classList.remove("hidden");document.querySelectorAll("#main-nav a").forEach(a=>a.classList.toggle("active",a.dataset.page===name));const titles={overview:"Przegląd infrastruktury",devices:"Flota urządzeń",security:"Bezpieczeństwo",upgrades:"Aktualizacje",backups:"Kopie zapasowe",logs:"Zdarzenia i logi",commands:"Komendy",scan:"Wyszukiwanie urządzeń"};$("page-title").textContent=titles[name]||"MikroTik Central";if(name==="backups")loadBackups();if(name==="logs")loadLogs();if(name==="security"||name==="upgrades")renderVersionViews();if(name==="commands")fillCommandDevices();location.hash=name}
 async function init(){try{const s=await api("/api/setup/status");if(s.setup_required){show("setup-view");return}await refresh()}catch(e){show("login-view");$("login-error").textContent="Nie można połączyć się z API: "+e.message}}
 async function refresh(){try{const d=await api("/api/dashboard");$("total").textContent=d.devices_total;$("online").textContent=d.devices_online;$("offline").textContent=d.devices_offline;await loadDevices();await Promise.all(devices.map(d=>api("/api/devices/"+d.id+"/resource").catch(()=>null)));await loadDevices();$("last-refresh").textContent=new Date().toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"});show("app-view");page(currentPage)}catch(e){show("login-view")}}
 async function loadDevices(){const d=await api("/api/devices");devices=d.items||[];renderDevices();renderOverview();fillCommandDevices()}
+function renderScanResults(){
+ const q=($("scan-filter")?.value||"").toLowerCase();
+ const rows=scanResults.filter(x=>([x.ip,x.identity,x.model,x.routeros,x.method,x.found_by].join(" ").toLowerCase()).includes(q));
+ $("scan-results").innerHTML=rows.length?rows.map(x=>{
+  const inFleet=devices.some(d=>d.address===x.ip);
+  const canAdd=(x.open_ports||[]).includes(443)&&x.rest.startsWith("Dostępny")&&!inFleet;
+  return '<tr><td class="scan-ip">'+escapeHTML(x.ip)+'</td><td>'+escapeHTML(x.identity)+'</td><td>'+escapeHTML(x.model)+'</td><td>'+escapeHTML(x.routeros)+'</td><td><span class="scan-chip '+(x.ssh?"scan-chip-ok":"scan-chip-muted")+'">'+(x.ssh?"Dostępny":"—")+'</span></td><td><span class="scan-chip '+(x.rest.startsWith("Dostępny")?"scan-chip-ok":"scan-chip-muted")+'">'+escapeHTML(x.rest)+'</span></td><td>'+escapeHTML(x.method)+'</td><td>'+date(x.last_seen)+'</td><td>'+escapeHTML(x.found_by)+'</td><td><span class="status good">Online</span></td><td>'+(inFleet?'<span class="scan-in-fleet">We flocie</span>':canAdd?'<button class="secondary scan-add" data-scan-add="'+escapeHTML(x.ip)+'">＋ Dodaj</button>':'<span class="scan-in-fleet">—</span>')+'</td></tr>';
+ }).join(""):'<tr><td colspan="11" class="scan-empty">'+(scanResults.length?"Brak wyników dla podanego filtra.":"Nie znaleziono aktywnych hostów w wybranym zakresie.")+'</td></tr>';
+ $("scan-results-caption").textContent=scanResults.length+" wykrytych hostów · "+rows.length+" widocznych";
+}
+async function runNetworkScan(e){
+ e.preventDefault();const f=new FormData($("scan-form")),body=Object.fromEntries(f.entries());
+ body.timeout_ms=Number(body.timeout_ms);body.workers=Number(body.workers);body.tls_skip_verify=f.has("tls_skip_verify");
+ $("scan-error").textContent="";$("scan-submit").disabled=true;$("scan-submit").textContent="Skanowanie…";$("scan-progress").classList.remove("hidden");$("scan-summary").classList.add("hidden");
+ $("scan-results").innerHTML='<tr><td colspan="11" class="scan-empty">Trwa wykrywanie hostów i usług…</td></tr>';
+ try{const result=await api("/api/scan-network",{method:"POST",body:JSON.stringify(body)});scanResults=result.items||[];scanConfig={username:body.username,password:body.password,tls_skip_verify:body.tls_skip_verify};
+ $("scan-count").textContent=Number(result.scanned||0).toLocaleString("pl-PL");$("scan-found").textContent=Number(result.found||0).toLocaleString("pl-PL");$("scan-range").textContent=result.cidr||body.cidr;$("scan-summary").classList.remove("hidden");$("scan-filter").value="";renderScanResults();notify("Skanowanie zakończone · wykryto "+scanResults.length+" hostów");
+ }catch(err){$("scan-error").textContent=err.message;$("scan-results").innerHTML='<tr><td colspan="11" class="scan-empty">Skanowanie nie powiodło się. Sprawdź zakres i konfigurację.</td></tr>'}
+ finally{$("scan-progress").classList.add("hidden");$("scan-submit").disabled=false;$("scan-submit").textContent="⌕ Rozpocznij skanowanie"}
+}
+function addScannedToFleet(ip){
+ const item=scanResults.find(x=>x.ip===ip);if(!item)return;openModal();const form=$("device-form");
+ form.elements.name.value=item.identity!=="—"?item.identity:"MikroTik "+item.ip;form.elements.address.value=item.ip;form.elements.port.value="443";
+ form.elements.username.value=scanConfig.username||"";form.elements.password.value=scanConfig.password||"";form.elements.tls_skip_verify.checked=!!scanConfig.tls_skip_verify;
+ $("device-form-error").textContent="Uzupełnij login i hasło RouterOS, jeśli nie zostały podane podczas skanowania.";
+}
 function status(d){return d.status==="online"?"Online":d.status==="offline"?"Offline":d.status==="error"?"Błąd":"Nieznany"}
 function statusClass(d){return d.status==="online"?"good":d.status==="offline"||d.status==="error"?"bad":"neutral"}
 function deviceCard(d){return '<article class="device-row" data-device="'+d.id+'"><div class="device-symbol">◈</div><div class="device-main"><b>'+escapeHTML(d.name)+'</b><small>'+escapeHTML(d.address)+':'+d.port+' · '+escapeHTML(d.location||"Bez lokalizacji")+'</small></div><span class="status '+statusClass(d)+'">'+status(d)+'</span><span class="device-version">'+escapeHTML(d.model||d.routeros_version||"RouterOS")+'</span><button class="secondary row-open" data-device="'+d.id+'">Szczegóły →</button></article>'}
@@ -63,11 +89,11 @@ async function renderVersionViews(){
  }
 }
 async function runCommand(){const id=$("command-device").value;if(!id){notify("Dodaj i wybierz urządzenie");return}const command=$("command-template").value;$("command-output").textContent="Wykonywanie…";try{const d=await api("/api/devices/"+id+"/command",{method:"POST",body:JSON.stringify({command})});$("command-output").textContent=JSON.stringify(d.output,null,2)}catch(e){$("command-output").textContent=e.message}}
-$("setup-form").addEventListener("submit",async e=>{e.preventDefault();$("setup-error").textContent="";const f=new FormData(e.currentTarget);try{await api("/api/setup/complete",{method:"POST",body:JSON.stringify({username:f.get("username"),password:f.get("password"),confirm_password:f.get("confirm_password")})});await refresh()}catch(err){$("setup-error").textContent=err.message}});
+$("scan-form").addEventListener("submit",runNetworkScan);$("scan-filter").addEventListener("input",renderScanResults);\n$("setup-form").addEventListener("submit",async e=>{e.preventDefault();$("setup-error").textContent="";const f=new FormData(e.currentTarget);try{await api("/api/setup/complete",{method:"POST",body:JSON.stringify({username:f.get("username"),password:f.get("password"),confirm_password:f.get("confirm_password")})});await refresh()}catch(err){$("setup-error").textContent=err.message}});
 $("login-form").addEventListener("submit",async e=>{e.preventDefault();$("login-error").textContent="";const f=new FormData(e.currentTarget);try{await api("/api/auth/login",{method:"POST",body:JSON.stringify({username:f.get("username"),password:f.get("password")})});await refresh()}catch(err){$("login-error").textContent=err.message}});
 $("main-nav").addEventListener("click",e=>{const a=e.target.closest("[data-page]");if(a){e.preventDefault();page(a.dataset.page)}});
 document.addEventListener("click",async e=>{
- const add=e.target.closest('[data-action="add-device"]');if(add)openModal();
+ const add=e.target.closest('[data-action="add-device"]');if(add)openModal();\n const scanAdd=e.target.closest("[data-scan-add]");if(scanAdd)addScannedToFleet(scanAdd.dataset.scanAdd);
  const port=e.target.closest("[data-interface-toggle]");if(port)toggleInterface(port.dataset.interfaceToggle,port.dataset.disabled==="true");
  const fwdel=e.target.closest("[data-firewall-delete]");if(fwdel)removeFirewallRule(fwdel.dataset.firewallTable,fwdel.dataset.firewallDelete);
  const check=e.target.closest("[data-check-update]");if(check){const id=check.dataset.checkUpdate;check.disabled=true;check.textContent="Sprawdzam…";try{const r=await api("/api/devices/"+id+"/update/check",{method:"POST"});const raw=JSON.stringify(r.result);const latest=(raw.match(/latest-version["\s:]+([^",}]+)/i)||[])[1];const current=(raw.match(/current-version["\s:]+([^",}]+)/i)||[])[1];checkedUpdates[id]=!!(latest&&current&&latest!==current);updateResults[id]=checkedUpdates[id]?"Dostępna wersja: "+latest:"Brak potwierdzonej nowszej wersji. "+raw;const target=$("update-result-"+id);if(target)target.textContent=updateResults[id];notify("Odczytano odpowiedź serwera aktualizacji")}catch(err){updateResults[id]="Błąd: "+err.message;const target=$("update-result-"+id);if(target)target.textContent=updateResults[id];notify(err.message)}finally{check.disabled=false;check.textContent="Sprawdź"}}
