@@ -14,7 +14,7 @@ function renderScanResults(){
  const rows=scanResults.filter(x=>([x.ip,x.identity,x.model,x.routeros,x.method,x.found_by].join(" ").toLowerCase()).includes(q));
  $("scan-results").innerHTML=rows.length?rows.map(x=>{
   const inFleet=devices.some(d=>d.address===x.ip);
-  const restPort=(x.open_ports||[]).includes(80)?80:((x.open_ports||[]).includes(443)?443:0);const canAdd=!!restPort&&x.rest.startsWith("Dostępny")&&!inFleet;
+  const restPort=Number(x.rest_port)||((x.open_ports||[]).includes(80)?80:((x.open_ports||[]).includes(443)?443:0));const canAdd=!!restPort&&x.rest.startsWith("Dostępny")&&!inFleet;
   return '<tr><td class="scan-ip">'+escapeHTML(x.ip)+'</td><td>'+escapeHTML(x.identity)+'</td><td>'+escapeHTML(x.model)+'</td><td>'+escapeHTML(x.routeros)+'</td><td><span class="scan-chip '+(x.ssh?"scan-chip-ok":"scan-chip-muted")+'">'+(x.ssh?"Dostępny":"—")+'</span></td><td><span class="scan-chip '+(x.rest.startsWith("Dostępny")?"scan-chip-ok":"scan-chip-muted")+'">'+escapeHTML(x.rest)+'</span></td><td>'+escapeHTML(x.method)+'</td><td>'+date(x.last_seen)+'</td><td>'+escapeHTML(x.found_by)+'</td><td><span class="status good">Online</span></td><td>'+(inFleet?'<span class="scan-in-fleet">We flocie</span>':canAdd?'<button class="secondary scan-add" data-scan-add="'+escapeHTML(x.ip)+'">＋ Dodaj</button>':'<span class="scan-in-fleet">—</span>')+'</td></tr>';
  }).join(""):'<tr><td colspan="11" class="scan-empty">'+(scanResults.length?"Brak wyników dla podanego filtra.":"Nie znaleziono aktywnych hostów w wybranym zakresie.")+'</td></tr>';
  $("scan-results-caption").textContent=scanResults.length+" wykrytych hostów · "+rows.length+" widocznych";
@@ -31,7 +31,7 @@ async function runNetworkScan(e){
 }
 function addScannedToFleet(ip){
  const item=scanResults.find(x=>x.ip===ip);if(!item)return;openModal();const form=$("device-form");
- form.elements.name.value=item.identity!=="—"?item.identity:"MikroTik "+item.ip;form.elements.address.value=item.ip;form.elements.port.value=(item.open_ports||[]).includes(80)?"80":"443";
+ form.elements.name.value=item.identity!=="—"?item.identity:"MikroTik "+item.ip;form.elements.address.value=item.ip;form.elements.port.value=String(Number(item.rest_port)||((item.open_ports||[]).includes(80)?80:443));form.elements.transport.value=form.elements.port.value==="80"?"http":"https";
  form.elements.username.value=scanConfig.username||"";form.elements.password.value=scanConfig.password||"";form.elements.tls_skip_verify.checked=!!scanConfig.tls_skip_verify;
  $("device-form-error").textContent="Uzupełnij login i hasło RouterOS, jeśli nie zostały podane podczas skanowania.";
 }
