@@ -1,6 +1,6 @@
 package app
 
-import "database/sql"
+import ("database/sql"; "strings")
 
 func Migrate(db *sql.DB) error {
 	_, err := db.Exec(`
@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS devices (
   location TEXT NOT NULL DEFAULT '',
   username TEXT NOT NULL DEFAULT '',
   encrypted_password BLOB,
+  tls_skip_verify INTEGER NOT NULL DEFAULT 0,
   model TEXT NOT NULL DEFAULT '',
   routeros_version TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'unknown',
@@ -52,5 +53,10 @@ CREATE TABLE IF NOT EXISTS monitoring_samples (
 );
 CREATE INDEX IF NOT EXISTS idx_samples_device_time ON monitoring_samples(device_id, sampled_at DESC);
 `)
-	return err
+	if err != nil { return err }
+	// Upgrade databases created by earlier releases.
+	if _, alterErr := db.Exec("ALTER TABLE devices ADD COLUMN tls_skip_verify INTEGER NOT NULL DEFAULT 0"); alterErr != nil && !strings.Contains(strings.ToLower(alterErr.Error()), "duplicate column") {
+		return alterErr
+	}
+	return nil
 }
