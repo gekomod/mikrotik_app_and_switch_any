@@ -112,7 +112,7 @@ document.addEventListener("click",async e=>{
 });
 $("device-form").elements.transport.addEventListener("change",e=>{$("device-form").elements.port.value=e.target.value==="http"?"80":"443"});$("device-form").addEventListener("submit",addDevice);$("firewall-form").addEventListener("submit",addFirewallRule);$("test-device").addEventListener("click",testDevice);$("modal-close").addEventListener("click",closeModal);$("device-modal").addEventListener("click",e=>{if(e.target.id==="device-modal")closeModal()});
 $("device-refresh").addEventListener("click",refreshDevice);$("device-backup").addEventListener("click",backupDevice);$("device-restart").addEventListener("click",restartDevice);$("device-delete").addEventListener("click",deleteDevice);$("back-devices").addEventListener("click",()=>page("devices"));
-$("refresh-all").addEventListener("click",refresh);$("reload-devices").addEventListener("click",loadDevices);$("device-search").addEventListener("input",renderDevices);
+$("refresh-all")?.addEventListener("click",refresh);$("reload-devices").addEventListener("click",loadDevices);$("device-search").addEventListener("input",renderDevices);
 $("reload-backups").addEventListener("click",loadBackups);$("reload-logs").addEventListener("click",loadLogs);$("run-command").addEventListener("click",runCommand);$("security-refresh").addEventListener("click",()=>{renderVersionViews();notify("Odświeżono dane wersji z bazy panelu")});
 $("logout")?.addEventListener("click",async()=>{await api("/api/auth/logout",{method:"POST"});show("login-view")});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
