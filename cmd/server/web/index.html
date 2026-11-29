@@ -43,8 +43,8 @@
   <aside class="topbar">
     <div class="brand"><div class="brand-logo" role="img" aria-label="MikroTik"></div></div>
     <nav id="main-nav">
-      <a href="#overview" data-page="overview" class="active"><span>▦</span> Przegląd</a>
-      <a href="#devices" data-page="devices"><span>◈</span> Flota urządzeń</a>
+      <a href="#overview" data-page="overview" class="active"><span>▦</span> Flota</a>
+      <a href="#devices" data-page="devices"><span>◈</span> Szczegóły urządzeń</a>
       <a href="#scan" data-page="scan"><span>⌕</span> Skanuj sieć</a>
       <a href="#security" data-page="security"><span>⬡</span> Bezpieczeństwo</a>
       <a href="#upgrades" data-page="upgrades"><span>⇧</span> Aktualizacje</a>
@@ -57,17 +57,35 @@
   <main class="main">
     <header><div><p class="eyebrow">CENTRUM ZARZĄDZANIA</p><h1 id="page-title">Przegląd infrastruktury</h1></div><div class="header-right"><span class="live"><i></i> <span id="system-state">System gotowy</span></span></div></header>
     <section id="overview-page" class="page">
-      <div class="welcome"><div><h2>Przegląd infrastruktury</h2><p>Rzeczywisty stan urządzeń odczytywany z bazy i połączeń RouterOS.</p></div><button id="refresh-all" class="secondary">↻ Odśwież</button></div>
-      <div class="stats">
-        <article class="stat"><div class="stat-top"><span>Wszystkie urządzenia</span><b>◈</b></div><strong id="total">0</strong><small>Zarejestrowane w panelu</small></article>
-        <article class="stat"><div class="stat-top"><span>Online</span><b class="green">●</b></div><strong id="online">0</strong><small>Potwierdzone połączeniem</small></article>
-        <article class="stat"><div class="stat-top"><span>Offline / błąd</span><b class="red">●</b></div><strong id="offline">0</strong><small>Wymagają uwagi</small></article>
-        <article class="stat"><div class="stat-top"><span>Ostatni odczyt</span><b>◷</b></div><strong id="last-refresh" class="stat-time">—</strong><small>Ostatnia aktualizacja panelu</small></article>
+  <div class="fleet-stats">
+    <div class="fleet-stat"><div><i class="fleet-dot all"></i>Wszystkie urządzenia</div><strong id="fleet-total">0</strong></div>
+    <div class="fleet-stat"><div><i class="fleet-dot online"></i>Online</div><strong id="fleet-online">0</strong></div>
+    <div class="fleet-stat"><div><i class="fleet-dot offline"></i>Offline</div><strong id="fleet-offline">0</strong></div>
+    <div class="fleet-stat"><div><i class="fleet-dot unknown"></i>Nieznany status</div><strong id="fleet-unknown">0</strong></div>
+  </div>
+  <div class="fleet-toolbar">
+    <div class="fleet-search"><span>⌕</span><input id="fleet-search" placeholder="Nazwa, IP, płyta…"></div>
+    <div class="fleet-filters">
+      <button type="button" class="active" data-fleet-filter="all">Wszystkie</button>
+      <button type="button" data-fleet-filter="online">Online</button>
+      <button type="button" data-fleet-filter="offline">Offline</button>
+    </div>
+    <span class="fleet-spacer"></span>
+    <button class="secondary" type="button" data-open-scan>↻ Skanuj podsieć</button>
+    <button class="primary" type="button" data-action="add-device">＋ Dodaj urządzenie</button>
+  </div>
+  <div class="fleet-table-card">
+    <div class="fleet-table-scroll">
+      <div class="fleet-table">
+        <div class="fleet-table-head"><span></span><span>Urządzenie</span><span>Połączenie</span><span>RouterOS</span><span>Płyta / model</span><span>Adres IP</span><span>Lokalizacja</span><span>Ostatnio widziany</span><span></span></div>
+        <div class="fleet-group"><span>⌄</span><b>Wszystkie urządzenia</b><small id="fleet-group-count">0</small></div>
+        <div id="overview-devices"><div class="fleet-empty">Nie dodano jeszcze urządzeń. Dodaj MikroTik lub wyszukaj go w sieci.</div></div>
       </div>
-      <div class="section-head"><div><h2>Urządzenia</h2><p>Ostatnio dodane urządzenia</p></div><button class="primary small" data-action="add-device">＋ Dodaj urządzenie</button></div>
-      <div id="overview-devices" class="device-list"><div class="empty">Ładowanie urządzeń…</div></div>
-    </section>
-    <section id="devices-page" class="page hidden">
+    </div>
+  </div>
+  <p class="fleet-footnote">Dane urządzeń pochodzą z lokalnej bazy panelu i ostatnich udanych odczytów RouterOS.</p>
+</section>
+<section id="devices-page" class="page hidden">
       <div class="section-head"><div><h2>Flota urządzeń</h2><p>RouterOS REST API · rejestracja, diagnostyka i zarządzanie</p></div><button class="primary" data-action="add-device">＋ Dodaj urządzenie</button></div>
       <div class="toolbar"><input id="device-search" placeholder="Szukaj po nazwie, adresie lub lokalizacji…"><button id="reload-devices" class="secondary">↻ Odśwież listę</button></div>
       <div id="devices-list" class="device-list"></div>
