@@ -19,12 +19,22 @@ type Server struct {
 	web http.Handler
 	mu sync.Mutex
 	sessions map[string]string
+	key []byte
+	dataDir string
 }
 
-func New(db *sql.DB, webFS embed.FS) http.Handler {
+func New(db *sql.DB, webFS embed.FS, options ...any) http.Handler {
 	sub, err := fs.Sub(webFS, "web")
 	if err != nil { panic(err) }
-	s := &Server{db: db, web: http.FileServer(http.FS(sub)), sessions: make(map[string]string)}
+	key := []byte(nil)
+	dataDir := "./data"
+	for _, option := range options {
+		switch v := option.(type) {
+		case []byte: key = v
+		case string: dataDir = v
+		}
+	}
+	s := &Server{db: db, web: http.FileServer(http.FS(sub)), sessions: make(map[string]string), key: key, dataDir: dataDir}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.health)
 	mux.HandleFunc("GET /api/setup/status", s.setupStatus)
@@ -33,6 +43,15 @@ func New(db *sql.DB, webFS embed.FS) http.Handler {
 	mux.HandleFunc("POST /api/auth/logout", s.logout)
 	mux.HandleFunc("GET /api/dashboard", s.dashboard)
 	mux.HandleFunc("GET /api/devices", s.devices)
+	mux.HandleFunc("POST /api/devices", s.addDevice)
+	mux.HandleFunc("POST /api/devices/test", s.testDevice)
+	mux.HandleFunc("DELETE /api/devices/{id}", s.deleteDevice)
+	mux.HandleFunc("GET /api/devices/{id}/resource", s.deviceResource)
+	mux.HandleFunc("GET /api/devices/{id}/interfaces", s.deviceInterfaces)
+	mux.HandleFunc("POST /api/devices/{id}/command", s.deviceCommand)
+	mux.HandleFunc("POST /api/devices/{id}/backup", s.createBackup)
+	mux.HandleFunc("GET /api/backups", s.listBackups)
+	mux.HandleFunc("GET /api/logs", s.listLogs)
 	mux.HandleFunc("/", s.static)
 	return securityHeaders(mux)
 }
