@@ -2,46 +2,96 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101827"><title>MikroTik Central</title>
+<meta name="theme-color" content="#f2f2f3"><title>MikroTik Central</title>
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-<div class="shell">
+<section id="setup-view" class="setup-card hidden">
+  <div class="setup-icon">✦</div><p class="eyebrow">PIERWSZE URUCHOMIENIE</p><h2>Skonfiguruj MikroTik Central</h2>
+  <p class="muted">Utwórz konto administratora. Kreator jest dostępny tylko do momentu zakończenia konfiguracji.</p>
+  <form id="setup-form">
+    <label>Login administratora<input name="username" minlength="3" maxlength="64" autocomplete="username" required placeholder="np. admin"></label>
+    <label>Hasło<input name="password" type="password" minlength="8" autocomplete="new-password" required placeholder="Minimum 8 znaków"></label>
+    <label>Powtórz hasło<input name="confirm_password" type="password" minlength="8" autocomplete="new-password" required placeholder="Wpisz hasło ponownie"></label>
+    <div class="notice">Konto otrzyma uprawnienia administratora. Hasło jest przechowywane jako bezpieczny skrót.</div>
+    <button class="primary" type="submit">Utwórz administratora <span>→</span></button><p id="setup-error" class="error"></p>
+  </form>
+</section>
+<section id="login-view" class="setup-card hidden">
+  <div class="setup-icon">⌑</div><p class="eyebrow">BEZPIECZNY DOSTĘP</p><h2>Zaloguj się</h2><p class="muted">Centralne zarządzanie routerami i przełącznikami.</p>
+  <form id="login-form"><label>Login<input name="username" autocomplete="username" required></label><label>Hasło<input name="password" type="password" autocomplete="current-password" required></label><button class="primary">Zaloguj się <span>→</span></button><p id="login-error" class="error"></p></form>
+</section>
+<div id="app-view" class="shell hidden">
   <aside class="sidebar">
     <div class="brand"><div class="brand-mark">MC</div><div><b>MikroTik Central</b><small>Network controller</small></div></div>
-    <nav><a class="active" href="#"><span>▦</span> Przegląd</a><a href="#"><span>◈</span> Urządzenia</a><a href="#"><span>⌘</span> Topologia sieci</a><a href="#"><span>⌁</span> Monitoring</a><a href="#"><span>⚙</span> Konfiguracja</a><a href="#"><span>▤</span> Kopie zapasowe</a><a href="#"><span>◷</span> Zdarzenia i logi</a></nav>
-    <div class="side-bottom"><span class="dot"></span> Kontroler lokalny <small>v0.1.0 · port 3099</small></div>
+    <nav id="main-nav">
+      <a href="#overview" data-page="overview" class="active"><span>▦</span> Przegląd</a>
+      <a href="#devices" data-page="devices"><span>◈</span> Flota urządzeń</a>
+      <a href="#security" data-page="security"><span>⬡</span> Bezpieczeństwo</a>
+      <a href="#upgrades" data-page="upgrades"><span>⇧</span> Aktualizacje</a>
+      <a href="#backups" data-page="backups"><span>▤</span> Kopie zapasowe</a>
+      <a href="#logs" data-page="logs"><span>◷</span> Zdarzenia i logi</a>
+      <a href="#commands" data-page="commands"><span>⌘</span> Komendy</a>
+    </nav>
+    <div class="side-bottom"><span class="dot"></span> Kontroler lokalny <small>v0.2.0 · port 3099</small></div>
   </aside>
   <main class="main">
-    <header><div><p class="eyebrow">CENTRUM ZARZĄDZANIA</p><h1 id="page-title">Przegląd infrastruktury</h1></div><div class="header-right"><span class="live"><i></i> System gotowy</span><div class="avatar">A</div></div></header>
-    <section id="setup-view" class="setup-card hidden">
-      <div class="setup-icon">✦</div><p class="eyebrow">PIERWSZE URUCHOMIENIE</p><h2>Skonfiguruj MikroTik Central</h2>
-      <p class="muted">Utwórz konto administratora. Kreator jest dostępny tylko do momentu zakończenia konfiguracji.</p>
-      <form id="setup-form">
-        <label>Login administratora<input name="username" minlength="3" maxlength="64" autocomplete="username" required placeholder="np. admin"></label>
-        <label>Hasło<input name="password" type="password" minlength="8" autocomplete="new-password" required placeholder="Minimum 8 znaków"></label>
-        <label>Powtórz hasło<input name="confirm_password" type="password" minlength="8" autocomplete="new-password" required placeholder="Wpisz hasło ponownie"></label>
-        <div class="notice">Użyj unikalnego, mocnego hasła. Konto otrzyma uprawnienia administratora.</div>
-        <button class="primary" type="submit">Utwórz administratora <span>→</span></button><p id="setup-error" class="error"></p>
-      </form>
-    </section>
-    <section id="login-view" class="setup-card hidden">
-      <div class="setup-icon">⌑</div><p class="eyebrow">BEZPIECZNY DOSTĘP</p><h2>Zaloguj się</h2><p class="muted">Zaloguj się do centralnego panelu zarządzania siecią.</p>
-      <form id="login-form"><label>Login<input name="username" autocomplete="username" required></label><label>Hasło<input name="password" type="password" autocomplete="current-password" required></label><button class="primary">Zaloguj się <span>→</span></button><p id="login-error" class="error"></p></form>
-    </section>
-    <section id="dashboard-view" class="hidden">
-      <div class="welcome"><div><h2>Witaj w MikroTik Central</h2><p>Centralne zarządzanie routerami i przełącznikami z jednego miejsca.</p></div><button id="logout" class="secondary">Wyloguj</button></div>
+    <header><div><p class="eyebrow">CENTRUM ZARZĄDZANIA</p><h1 id="page-title">Przegląd infrastruktury</h1></div><div class="header-right"><span class="live"><i></i> <span id="system-state">System gotowy</span></span><div class="avatar" id="user-avatar">A</div></div></header>
+    <section id="overview-page" class="page">
+      <div class="welcome"><div><h2>Przegląd infrastruktury</h2><p>Rzeczywisty stan urządzeń odczytywany z bazy i połączeń RouterOS.</p></div><button id="refresh-all" class="secondary">↻ Odśwież</button></div>
       <div class="stats">
-        <article class="stat"><div class="stat-top"><span>Wszystkie urządzenia</span><b>◈</b></div><strong id="total">0</strong><small>Routery i przełączniki</small></article>
-        <article class="stat"><div class="stat-top"><span>Online</span><b class="green">●</b></div><strong id="online">0</strong><small>Aktywne połączenia</small></article>
-        <article class="stat"><div class="stat-top"><span>Offline</span><b class="red">●</b></div><strong id="offline">0</strong><small>Wymagają uwagi</small></article>
-        <article class="stat"><div class="stat-top"><span>Monitoring</span><b>⌁</b></div><strong>—</strong><small>Uruchomimy w kolejnym etapie</small></article>
+        <article class="stat"><div class="stat-top"><span>Wszystkie urządzenia</span><b>◈</b></div><strong id="total">0</strong><small>Zarejestrowane w panelu</small></article>
+        <article class="stat"><div class="stat-top"><span>Online</span><b class="green">●</b></div><strong id="online">0</strong><small>Potwierdzone połączeniem</small></article>
+        <article class="stat"><div class="stat-top"><span>Offline / błąd</span><b class="red">●</b></div><strong id="offline">0</strong><small>Wymagają uwagi</small></article>
+        <article class="stat"><div class="stat-top"><span>Ostatni odczyt</span><b>◷</b></div><strong id="last-refresh" class="stat-time">—</strong><small>Ostatnia aktualizacja panelu</small></article>
       </div>
-      <div class="section-head"><div><h2>Ostatnie urządzenia</h2><p>Lista zarejestrowanych urządzeń</p></div><span class="pill">Wkrótce</span></div>
-      <div class="empty"><div class="empty-icon">◈</div><b>Nie dodano jeszcze urządzeń</b><p>W kolejnym etapie dodamy formularz rejestracji MikroTików, test połączenia RouterOS API i monitoring.</p></div>
-      <footer>MIKROTIK CENTRAL <span>Bezpieczne zarządzanie infrastrukturą</span></footer>
+      <div class="section-head"><div><h2>Urządzenia</h2><p>Ostatnio dodane urządzenia</p></div><button class="primary small" data-action="add-device">＋ Dodaj urządzenie</button></div>
+      <div id="overview-devices" class="device-list"><div class="empty">Ładowanie urządzeń…</div></div>
     </section>
+    <section id="devices-page" class="page hidden">
+      <div class="section-head"><div><h2>Flota urządzeń</h2><p>RouterOS REST API · rejestracja, diagnostyka i zarządzanie</p></div><button class="primary" data-action="add-device">＋ Dodaj urządzenie</button></div>
+      <div class="toolbar"><input id="device-search" placeholder="Szukaj po nazwie, adresie lub lokalizacji…"><button id="reload-devices" class="secondary">↻ Odśwież listę</button></div>
+      <div id="devices-list" class="device-list"></div>
+    </section>
+    <section id="device-page" class="page hidden">
+      <div class="detail-top"><button id="back-devices" class="secondary">← Flota</button><div class="detail-actions"><button id="device-refresh" class="secondary">↻ Odczytaj stan</button><button id="device-backup" class="secondary">⇩ Utwórz backup</button><button id="device-delete" class="danger">Usuń urządzenie</button></div></div>
+      <div id="device-detail"></div>
+      <div class="detail-grid"><article class="panel"><h3>Interfejsy</h3><div id="interface-list">Wybierz urządzenie i odczytaj dane.</div></article><article class="panel"><h3>Wynik odczytu RouterOS</h3><pre id="resource-output">—</pre></article></div>
+    </section>
+    <section id="security-page" class="page hidden">
+      <div class="section-head"><div><h2>Bezpieczeństwo</h2><p>Przegląd wersji i konfiguracji usług na dodanych urządzeniach.</p></div><button id="security-refresh" class="secondary">↻ Sprawdź urządzenia</button></div>
+      <div class="notice">Panel pokazuje wyłącznie dane odczytane z urządzeń. Nie wyświetla fikcyjnych CVE ani wyników symulowanych testów.</div>
+      <div id="security-list" class="device-list"></div>
+    </section>
+    <section id="upgrades-page" class="page hidden">
+      <div class="section-head"><div><h2>Aktualizacje</h2><p>Wersje RouterOS odczytane z urządzeń. Instalacja aktualizacji wymaga osobnego potwierdzenia i zostanie uruchomiona po weryfikacji kanału.</p></div></div>
+      <div id="upgrade-list" class="device-list"></div>
+    </section>
+    <section id="backups-page" class="page hidden">
+      <div class="section-head"><div><h2>Kopie zapasowe</h2><p>Eksport konfiguracji RouterOS zapisany lokalnie w katalogu danych panelu.</p></div><button id="reload-backups" class="secondary">↻ Odśwież</button></div>
+      <div id="backups-list" class="device-list"></div>
+    </section>
+    <section id="logs-page" class="page hidden">
+      <div class="section-head"><div><h2>Zdarzenia i logi</h2><p>Dziennik operacji wykonywanych przez użytkownika panelu.</p></div><button id="reload-logs" class="secondary">↻ Odśwież</button></div>
+      <div id="logs-list" class="device-list"></div>
+    </section>
+    <section id="commands-page" class="page hidden">
+      <div class="section-head"><div><h2>Komendy</h2><p>Bezpieczne szablony poleceń tylko do odczytu. Dowolne polecenia modyfikujące konfigurację są blokowane.</p></div></div>
+      <article class="panel command-panel"><label>Urządzenie<select id="command-device"></select></label><label>Szablon<select id="command-template"><option value="/system resource print">Wersja, uptime i zasoby</option><option value="/system health print">Stan urządzenia / health</option><option value="/interface print">Lista interfejsów</option><option value="/ip address print">Adresy IP</option><option value="/ip route print">Tablica routingu</option><option value="/ip firewall filter print">Reguły firewall filter</option><option value="/interface bridge print">Bridge</option><option value="/interface vlan print">VLAN</option><option value="/log print">Log urządzenia</option></select></label><button id="run-command" class="primary">Uruchom polecenie</button><pre id="command-output">Wybierz urządzenie i szablon.</pre></article>
+    </section>
+    <footer>MIKROTIK CENTRAL <span>Bezpieczne zarządzanie infrastrukturą</span></footer>
   </main>
 </div>
+<div id="device-modal" class="modal hidden"><div class="modal-card"><div class="modal-head"><div><p class="eyebrow">NOWE URZĄDZENIE</p><h2>Dodaj MikroTik</h2></div><button id="modal-close" class="icon-btn" aria-label="Zamknij">×</button></div>
+<form id="device-form">
+<label>Nazwa urządzenia<input name="name" required placeholder="np. gw-dom"></label>
+<div class="form-row"><label>Adres IP / host<input name="address" required placeholder="192.168.1.1"></label><label>Port HTTPS<input name="port" type="number" min="1" max="65535" value="443" required></label></div>
+<div class="form-row"><label>Login RouterOS<input name="username" required autocomplete="off"></label><label>Hasło RouterOS<input name="password" type="password" required autocomplete="new-password"></label></div>
+<label>Lokalizacja<input name="location" placeholder="np. Serwerownia / Chybie"></label>
+<label class="check-label"><input name="tls_skip_verify" type="checkbox"> Akceptuj certyfikat TLS urządzenia (np. self-signed)</label>
+<p class="muted tiny">Dane logowania są szyfrowane kluczem przechowywanym w katalogu danych serwera. Hasło nie jest zwracane przez API.</p>
+<div class="modal-actions"><button type="button" id="test-device" class="secondary">Testuj połączenie</button><button type="submit" class="primary">Zapisz urządzenie</button></div><p id="device-form-error" class="error"></p><pre id="test-output" class="test-output hidden"></pre>
+</form></div></div>
+<div id="toast" class="toast hidden" role="status"></div>
 <script src="/app.js" defer></script>
 </body></html>
