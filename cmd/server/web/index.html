@@ -27,6 +27,7 @@
     <nav id="main-nav">
       <a href="#overview" data-page="overview" class="active"><span>▦</span> Przegląd</a>
       <a href="#devices" data-page="devices"><span>◈</span> Flota urządzeń</a>
+      <a href="#scan" data-page="scan"><span>⌕</span> Skanuj sieć</a>
       <a href="#security" data-page="security"><span>⬡</span> Bezpieczeństwo</a>
       <a href="#upgrades" data-page="upgrades"><span>⇧</span> Aktualizacje</a>
       <a href="#backups" data-page="backups"><span>▤</span> Kopie zapasowe</a>
@@ -52,6 +53,37 @@
       <div class="section-head"><div><h2>Flota urządzeń</h2><p>RouterOS REST API · rejestracja, diagnostyka i zarządzanie</p></div><button class="primary" data-action="add-device">＋ Dodaj urządzenie</button></div>
       <div class="toolbar"><input id="device-search" placeholder="Szukaj po nazwie, adresie lub lokalizacji…"><button id="reload-devices" class="secondary">↻ Odśwież listę</button></div>
       <div id="devices-list" class="device-list"></div>
+    </section>
+    <section id="scan-page" class="page hidden">
+      <div class="section-head scan-heading"><div><h2>Wyszukiwanie urządzeń</h2><p>Wykryj MikroTiki i inne urządzenia sieciowe w lokalnej podsieci</p></div><span class="scan-scope"><i></i> Skanowanie sieci prywatnej</span></div>
+      <article class="panel scan-config">
+        <div class="scan-config-title"><div class="scan-config-icon">⌕</div><div><h3>Scan Configuration</h3><p>Ustaw zakres i parametry wykrywania urządzeń</p></div></div>
+        <form id="scan-form">
+          <div class="scan-fields">
+            <label>Zakres sieci (CIDR)<input name="cidr" required placeholder="np. 192.168.1.0/24" autocomplete="off"><small>Obsługiwane są prywatne sieci IPv4, maksymalnie 1024 adresy.</small></label>
+            <label>Porty do sprawdzenia<input name="ports" value="22,80,443,8728,8729" placeholder="22,80,443,8728,8729"><small>SSH · HTTP · HTTPS/REST · RouterOS API</small></label>
+            <label>Timeout (ms)<input name="timeout_ms" type="number" min="150" max="3000" value="650"></label>
+            <label>Równoległe skanowanie<input name="workers" type="number" min="1" max="128" value="64"></label>
+          </div>
+          <div class="scan-credentials">
+            <div><b>Opcjonalne dane RouterOS</b><p>Używane tylko do odczytu Identity, modelu i wersji. Nie są zapisywane.</p></div>
+            <div class="scan-credential-fields"><label>Login<input name="username" autocomplete="off" placeholder="np. scan-user"></label><label>Hasło<input name="password" type="password" autocomplete="new-password" placeholder="Hasło tylko na czas skanowania"></label></div>
+            <label class="check-label scan-tls"><input name="tls_skip_verify" type="checkbox"> Akceptuj certyfikaty self-signed podczas wykrywania REST</label>
+          </div>
+          <div class="scan-footer"><p id="scan-error" class="error" role="alert"></p><button id="scan-submit" class="primary scan-button" type="submit"><span>⌕</span> Rozpocznij skanowanie</button></div>
+        </form>
+      </article>
+      <div id="scan-progress" class="scan-progress hidden"><span class="scan-spinner"></span><div><b>Skanowanie sieci w toku…</b><small>Sprawdzanie dostępnych hostów i usług. Nie zamykaj tej strony.</small></div></div>
+      <div id="scan-summary" class="scan-summary hidden">
+        <article class="scan-stat"><small>Przeskanowane adresy</small><b id="scan-count">0</b></article>
+        <article class="scan-stat"><small>Wykryte urządzenia</small><b id="scan-found">0</b></article>
+        <article class="scan-stat"><small>Zakres sieci</small><b id="scan-range">—</b></article>
+      </div>
+      <article class="panel scan-results">
+        <div class="scan-results-head"><div><h3>Wykryte urządzenia</h3><p id="scan-results-caption">Wyniki skanowania pojawią się tutaj</p></div><input id="scan-filter" class="scan-filter" placeholder="Filtruj wyniki…"></div>
+        <div class="table-wrap scan-table-wrap"><table class="scan-table"><thead><tr><th>IP</th><th>Identity</th><th>Board / Model</th><th>RouterOS</th><th>SSH</th><th>REST</th><th>Method</th><th>Last seen</th><th>Found by</th><th>Status</th><th>Akcja</th></tr></thead><tbody id="scan-results"><tr><td colspan="11" class="scan-empty">Uruchom skanowanie, aby znaleźć urządzenia w sieci.</td></tr></tbody></table></div>
+      </article>
+      <p class="scan-footnote">Skanowanie sprawdza wyłącznie wskazany zakres prywatny. Panel nie wykonuje logowania SSH ani nie zmienia konfiguracji wykrytych urządzeń.</p>
     </section>
     <section id="device-page" class="page hidden">
       <div class="detail-top"><button id="back-devices" class="secondary">← Flota</button><div class="detail-actions"><button id="device-refresh" class="secondary">↻ Odczytaj stan</button><button id="device-backup" class="secondary">⇩ Utwórz backup</button><button id="device-restart" class="danger">↻ Restart</button><button id="device-delete" class="danger">Usuń urządzenie</button></div></div>
