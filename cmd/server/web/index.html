@@ -129,7 +129,7 @@
 <div class="form-row"><label>Login RouterOS<input name="username" required autocomplete="off"></label><label>Hasło RouterOS<input name="password" type="password" required autocomplete="new-password"></label></div>
 <label>Lokalizacja<input name="location" placeholder="np. Serwerownia / Chybie"></label>
 <label class="check-label"><input name="tls_skip_verify" type="checkbox"> Akceptuj certyfikat TLS urządzenia (dotyczy HTTPS)</label>
-<p class="muted tiny">Dane logowania są szyfrowane kluczem przechowywanym w katalogu danych serwera. Hasło nie jest zwracane przez API.</p>
+<p class="muted tiny">Dane logowania są szyfrowane w bazie panelu. Uwaga: przy HTTP połączenie z routerem nie szyfruje ruchu ani danych logowania — używaj go wyłącznie w zaufanej sieci zarządzającej.</p>
 <div class="modal-actions"><button type="button" id="test-device" class="secondary">Testuj połączenie</button><button type="submit" class="primary">Zapisz urządzenie</button></div><p id="device-form-error" class="error"></p><pre id="test-output" class="test-output hidden"></pre>
 </form></div></div>
 <div id="toast" class="toast hidden" role="status"></div>
