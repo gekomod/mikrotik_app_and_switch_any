@@ -14,7 +14,7 @@ function renderScanResults(){
  const rows=scanResults.filter(x=>([x.ip,x.identity,x.model,x.routeros,x.method,x.found_by].join(" ").toLowerCase()).includes(q));
  $("scan-results").innerHTML=rows.length?rows.map(x=>{
   const inFleet=devices.some(d=>d.address===x.ip);
-  const canAdd=(x.open_ports||[]).includes(443)&&x.rest.startsWith("Dostępny")&&!inFleet;
+  const restPort=(x.open_ports||[]).includes(80)?80:((x.open_ports||[]).includes(443)?443:0);const canAdd=!!restPort&&x.rest.startsWith("Dostępny")&&!inFleet;
   return '<tr><td class="scan-ip">'+escapeHTML(x.ip)+'</td><td>'+escapeHTML(x.identity)+'</td><td>'+escapeHTML(x.model)+'</td><td>'+escapeHTML(x.routeros)+'</td><td><span class="scan-chip '+(x.ssh?"scan-chip-ok":"scan-chip-muted")+'">'+(x.ssh?"Dostępny":"—")+'</span></td><td><span class="scan-chip '+(x.rest.startsWith("Dostępny")?"scan-chip-ok":"scan-chip-muted")+'">'+escapeHTML(x.rest)+'</span></td><td>'+escapeHTML(x.method)+'</td><td>'+date(x.last_seen)+'</td><td>'+escapeHTML(x.found_by)+'</td><td><span class="status good">Online</span></td><td>'+(inFleet?'<span class="scan-in-fleet">We flocie</span>':canAdd?'<button class="secondary scan-add" data-scan-add="'+escapeHTML(x.ip)+'">＋ Dodaj</button>':'<span class="scan-in-fleet">—</span>')+'</td></tr>';
  }).join(""):'<tr><td colspan="11" class="scan-empty">'+(scanResults.length?"Brak wyników dla podanego filtra.":"Nie znaleziono aktywnych hostów w wybranym zakresie.")+'</td></tr>';
  $("scan-results-caption").textContent=scanResults.length+" wykrytych hostów · "+rows.length+" widocznych";
@@ -31,7 +31,7 @@ async function runNetworkScan(e){
 }
 function addScannedToFleet(ip){
  const item=scanResults.find(x=>x.ip===ip);if(!item)return;openModal();const form=$("device-form");
- form.elements.name.value=item.identity!=="—"?item.identity:"MikroTik "+item.ip;form.elements.address.value=item.ip;form.elements.port.value="443";
+ form.elements.name.value=item.identity!=="—"?item.identity:"MikroTik "+item.ip;form.elements.address.value=item.ip;form.elements.port.value=(item.open_ports||[]).includes(80)?"80":"443";
  form.elements.username.value=scanConfig.username||"";form.elements.password.value=scanConfig.password||"";form.elements.tls_skip_verify.checked=!!scanConfig.tls_skip_verify;
  $("device-form-error").textContent="Uzupełnij login i hasło RouterOS, jeśli nie zostały podane podczas skanowania.";
 }
@@ -39,7 +39,7 @@ function status(d){return d.status==="online"?"Online":d.status==="offline"?"Off
 function statusClass(d){return d.status==="online"?"good":d.status==="offline"||d.status==="error"?"bad":"neutral"}
 function deviceCard(d){return '<article class="device-row" data-device="'+d.id+'"><div class="device-symbol">◈</div><div class="device-main"><b>'+escapeHTML(d.name)+'</b><small>'+escapeHTML(d.address)+':'+d.port+' · '+escapeHTML(d.location||"Bez lokalizacji")+'</small></div><span class="status '+statusClass(d)+'">'+status(d)+'</span><span class="device-version">'+escapeHTML(d.model||d.routeros_version||"RouterOS")+'</span><button class="secondary row-open" data-device="'+d.id+'">Szczegóły →</button></article>'}
 function renderDevices(){const q=($("device-search")?.value||"").toLowerCase();const list=devices.filter(d=>(d.name+" "+d.address+" "+d.location).toLowerCase().includes(q));$("devices-list").innerHTML=list.length?list.map(deviceCard).join(""):'<div class="empty">Nie dodano urządzeń. Użyj „Dodaj urządzenie”, aby połączyć panel z RouterOS.</div>'}
-function renderOverview(){$("overview-devices").innerHTML=devices.length?devices.slice(0,6).map(deviceCard).join(""):'<div class="empty"><div class="empty-icon">◈</div><b>Nie dodano jeszcze urządzeń</b><p>Dodaj MikroTik z włączonym HTTPS i usługą REST API.</p></div>'}
+function renderOverview(){$("overview-devices").innerHTML=devices.length?devices.slice(0,6).map(deviceCard).join(""):'<div class="empty"><div class="empty-icon">◈</div><b>Nie dodano jeszcze urządzeń</b><p>Dodaj MikroTik z dostępnym RouterOS REST API przez HTTP.</p></div>'}
 function fillCommandDevices(){const sel=$("command-device");if(!sel)return;const old=sel.value;sel.innerHTML=devices.map(d=>'<option value="'+d.id+'">'+escapeHTML(d.name)+' · '+escapeHTML(d.address)+'</option>').join("");if(old)sel.value=old}
 function openModal(){$("device-modal").classList.remove("hidden");$("device-form-error").textContent="";$("test-output").classList.add("hidden")}
 function closeModal(){$("device-modal").classList.add("hidden")}
