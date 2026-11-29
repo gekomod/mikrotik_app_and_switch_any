@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"bytes"
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
@@ -156,11 +157,16 @@ func (s *Server) deviceCommand(w http.ResponseWriter,r *http.Request) {
 func (s *Server) createBackup(w http.ResponseWriter,r *http.Request) {
 	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
 	d,err:=s.readDevice(r.PathValue("id")); if err!=nil { writeError(w,404,"Urządzenie nie istnieje"); return }
-	data,err:=s.routerGet(r.Context(),d,"export"); if err!=nil { writeError(w,502,"Eksport konfiguracji nieudany: "+err.Error()); return }
+	data,err:=s.routerExecute(r.Context(),d,"/export"); if err!=nil { writeError(w,502,"Eksport konfiguracji nieudany: "+err.Error()); return }
 	dir:=filepath.Join(s.dataDir,"backups"); if err=os.MkdirAll(dir,0700); err!=nil { writeError(w,500,"Nie można utworzyć katalogu backupów"); return }
 	name:=fmt.Sprintf("%d-%s-%s.rsc",d.ID,time.Now().Format("20060102-150405"),safeName(d.Name))
 	var exportText string
-	if json.Unmarshal(data,&exportText)==nil { data=[]byte(exportText) }
+	if json.Unmarshal(data,&exportText)==nil { data=[]byte(exportText) } else {
+		var result map[string]any
+		if json.Unmarshal(data,&result)==nil {
+			if ret,ok:=result["ret"].(string); ok { data=[]byte(ret) }
+		}
+	}
 	if err=os.WriteFile(filepath.Join(dir,name),data,0600); err!=nil { writeError(w,500,"Nie można zapisać backupu"); return }
 	s.audit(r,"backup.create",d.Name+" → "+name)
 	write(w,201,map[string]any{"ok":true,"filename":name})
@@ -199,4 +205,57 @@ func (s *Server) listLogs(w http.ResponseWriter,r *http.Request) {
 	type item struct{ID int `json:"id"`;Username string `json:"username"`;Action string `json:"action"`;Details string `json:"details"`;CreatedAt string `json:"created_at"`}
 	items:=[]item{};for rows.Next(){var x item;if rows.Scan(&x.ID,&x.Username,&x.Action,&x.Details,&x.CreatedAt)==nil{items=append(items,x)}}
 	write(w,200,map[string]any{"items":items})
+}
+
+func (s *Server) routerExecute(ctx context.Context,d storedDevice,command string) (json.RawMessage,error) {
+	payload,err:=json.Marshal(map[string]string{"command":command}); if err!=nil{return nil,err}
+	u:=url.URL{Scheme:"https",Host:net.JoinHostPort(d.Address,strconv.Itoa(d.Port)),Path:"/rest/execute"}
+	req,err:=http.NewRequestWithContext(ctx,http.MethodPost,u.String(),bytes.NewReader(payload)); if err!=nil{return nil,err}
+	req.SetBasicAuth(d.Username,string(d.Password)); req.Header.Set("Content-Type","application/json"); req.Header.Set("Accept","application/json")
+	tr:=&http.Transport{TLSClientConfig:&tls.Config{MinVersion:tls.VersionTLS12,InsecureSkipVerify:d.TLSSkipVerify},ResponseHeaderTimeout:8*time.Second}
+	client:=&http.Client{Transport:tr,Timeout:15*time.Second}
+	resp,err:=client.Do(req); if err!=nil{return nil,err}; defer resp.Body.Close()
+	body,err:=io.ReadAll(io.LimitReader(resp.Body,2<<20)); if err!=nil{return nil,err}
+	if resp.StatusCode<200||resp.StatusCode>=300{return nil,fmt.Errorf("RouterOS HTTP %d: %s",resp.StatusCode,strings.TrimSpace(string(body)))}
+	if !json.Valid(body){return json.RawMessage(strconv.Quote(string(body))),nil}
+	return json.RawMessage(body),nil
+}
+
+func (s *Server) deviceSecurity(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r); !ok {writeError(w,401,"authentication required");return}
+	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
+	services,serr:=s.routerGet(r.Context(),d,"ip/service")
+	firewall,ferr:=s.routerGet(r.Context(),d,"ip/firewall/filter")
+	if serr!=nil&&ferr!=nil{writeError(w,502,"Nie udało się odczytać usług ani firewalla: "+serr.Error());return}
+	findings:=[]map[string]string{}
+	var svc []map[string]any
+	if json.Unmarshal(services,&svc)==nil{
+		for _,x:=range svc{
+			name:=fmt.Sprint(x["name"]); disabled:=fmt.Sprint(x["disabled"])=="true"
+			if (name=="telnet"||name=="ftp"||name=="www")&&!disabled{findings=append(findings,map[string]string{"severity":"high","title":"Aktywna usługa "+name,"detail":"Usługa "+name+" nie jest szyfrowana. Wyłącz ją lub ogranicz dostęp do sieci zarządzającej."})}
+		}
+	}
+	var rules []map[string]any
+	if json.Unmarshal(firewall,&rules)==nil&&len(rules)==0{findings=append(findings,map[string]string{"severity":"medium","title":"Brak reguł firewall filter","detail":"RouterOS nie zwrócił żadnych reguł w chain filter. Sprawdź politykę ochrony routera."})}
+	write(w,200,map[string]any{"services":services,"firewall":firewall,"findings":findings,"services_error":errorText(serr),"firewall_error":errorText(ferr)})
+}
+
+func errorText(err error) string { if err==nil{return ""};return err.Error() }
+
+func (s *Server) checkUpdates(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r); !ok {writeError(w,401,"authentication required");return}
+	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
+	out,err:=s.routerExecute(r.Context(),d,"/system/package/update/check-for-updates")
+	if err!=nil{writeError(w,502,"Nie udało się sprawdzić aktualizacji: "+err.Error());return}
+	s.audit(r,"device.update.check",d.Name)
+	write(w,200,map[string]any{"result":out})
+}
+
+func (s *Server) installUpdates(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r); !ok {writeError(w,401,"authentication required");return}
+	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
+	out,err:=s.routerExecute(r.Context(),d,"/system/package/update/install")
+	if err!=nil{writeError(w,502,"Nie udało się uruchomić aktualizacji: "+err.Error());return}
+	s.audit(r,"device.update.install",d.Name+" — polecenie instalacji wysłane")
+	write(w,202,map[string]any{"accepted":true,"result":out})
 }
