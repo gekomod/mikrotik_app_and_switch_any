@@ -16,7 +16,8 @@ Kreator konfiguracji i logowania są osobnymi ekranami bez menu bocznego.
 - Konto administratora, logowanie i wylogowanie.
 - Flota urządzeń: dodawanie, test połączenia, usuwanie i odczyt statusu.
 - Połączenie z RouterOS 7 przez HTTPS REST API (domyślny port 443).
-- Odczyt zasobów urządzenia, wersji RouterOS i interfejsów.
+- Odczyt zasobów urządzenia, wersji RouterOS, interfejsów, VLAN, bridge i adresacji IP.
+- Zarządzanie portami (włączanie/wyłączanie), odczyt reguł firewall filter/NAT/mangle, dodawanie i usuwanie reguł.
 - Podstawowy audyt bezpieczeństwa: aktywne usługi telnet/ftp/www i obecność reguł firewall filter.
 - Sprawdzenie dostępności aktualizacji RouterOS; instalacja jest oddzielną, ręcznie potwierdzaną operacją.
 - Komendy tylko do odczytu z listy dozwolonych szablonów.
@@ -59,6 +60,11 @@ Obecny konektor urządzeń obsługuje RouterOS REST API przez HTTPS. Obsługa SS
 - `POST /api/devices/test`
 - `GET /api/devices/{id}/resource`
 - `GET /api/devices/{id}/interfaces`
+- `GET /api/devices/{id}/network`
+- `GET /api/devices/{id}/firewall`
+- `POST /api/devices/{id}/firewall`
+- `DELETE /api/devices/{id}/firewall/{table}/{ruleID}`
+- `POST /api/devices/{id}/interfaces/toggle`
 - `GET /api/devices/{id}/security`
 - `POST /api/devices/{id}/command`
 - `POST /api/devices/{id}/backup`
