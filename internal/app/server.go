@@ -80,7 +80,7 @@ func (s *Server) login(w http.ResponseWriter,r *http.Request) {
 	var hash string
 	err:=s.db.QueryRow("SELECT password_hash FROM users WHERE username=?",strings.TrimSpace(in.Username)).Scan(&hash)
 	if err!=nil || bcrypt.CompareHashAndPassword([]byte(hash),[]byte(in.Password))!=nil { writeError(w,401,"Nieprawidłowy login lub hasło"); return }
-	s.createSession(w,in.Username)
+	s.createSession(w,in.Username,r.TLS!=nil)
 	write(w,200,map[string]any{"ok":true,"username":in.Username})
 }
 
