@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 	"strconv"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -60,6 +61,7 @@ func (s *Server) scanNetwork(w http.ResponseWriter, r *http.Request) {
 	if in.Workers == 0 { in.Workers = 64 }
 	if in.Workers < 1 || in.Workers > 128 { writeError(w, 400, "Liczba równoległych skanów musi wynosić od 1 do 128"); return }
 
+	started := time.Now()
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
 	jobs := make(chan netip.Addr)
@@ -88,8 +90,9 @@ func (s *Server) scanNetwork(w http.ResponseWriter, r *http.Request) {
 	found := make([]networkScanResult, 0)
 	for item := range results { found = append(found, item) }
 	if ctx.Err() != nil && r.Context().Err() != nil { return }
+	sort.Slice(found, func(i, j int) bool { return found[i].IP < found[j].IP })
 	s.audit(r, "network.scan", fmt.Sprintf("%s · %d urządzeń wykrytych", in.CIDR, len(found)))
-	write(w, 200, map[string]any{"items": found, "scanned": hostCount, "found": len(found), "cidr": prefix.String(), "duration_ms": 0})
+	write(w, 200, map[string]any{"items": found, "scanned": hostCount, "found": len(found), "cidr": prefix.String(), "duration_ms": time.Since(started).Milliseconds()})
 }
 
 func lastIPv4(prefix netip.Prefix) netip.Addr {
@@ -169,6 +172,9 @@ func scanNetworkHost(ctx context.Context, ip netip.Addr, ports []int, timeout ti
 						}
 					}
 					if out.Identity == "—" && out.REST != "Niepotwierdzony" { out.Identity = "RouterOS" }
+					if out.REST != "Niepotwierdzony" {
+						if identity := readScanIdentity(ctx, client, base, in.Username, in.Password); identity != "" { out.Identity = identity }
+					}
 				}
 			}
 		}
@@ -184,4 +190,21 @@ func fillScanMetadata(out *networkScanResult, body []byte) {
 	if v, ok := obj["version"]; ok && v != nil { out.RouterOS = fmt.Sprint(v) }
 	// RouterOS resource does not include identity; it is read separately by the UI's device view.
 	if out.Model != "—" || out.RouterOS != "—" { out.Identity = "RouterOS" }
+}
+
+func readScanIdentity(ctx context.Context, client *http.Client, base, username, password string) string {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/system/identity", nil)
+	if err != nil { return "" }
+	if username != "" && password != "" { req.SetBasicAuth(username, password) }
+	req.Header.Set("Accept", "application/json")
+	resp, err := client.Do(req)
+	if err != nil { return "" }
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 { return "" }
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	if err != nil { return "" }
+	var obj map[string]any
+	if json.Unmarshal(body, &obj) != nil { return "" }
+	if value, ok := obj["name"]; ok { return fmt.Sprint(value) }
+	return ""
 }
