@@ -308,7 +308,7 @@ func (s *Server) addFirewallRule(w http.ResponseWriter,r *http.Request) {
 	if in.InInterfaceList!=""{body["in-interface-list"]=in.InInterfaceList}
 	if in.Comment!=""{body["comment"]=in.Comment}
 	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
-	out,err:=s.routerWrite(r.Context(),d,http.MethodPut,"ip/firewall/"+in.Table,body)
+	out,err:=s.routerWrite(r.Context(),d,http.MethodPost,"ip/firewall/"+in.Table,body)
 	if err!=nil{writeError(w,502,"Nie udało się dodać reguły: "+err.Error());return}
 	s.audit(r,"firewall.add",d.Name+" · "+in.Table+" · "+in.Chain+" "+in.Action)
 	write(w,201,map[string]any{"ok":true,"result":out})
@@ -331,7 +331,7 @@ func (s *Server) toggleInterface(w http.ResponseWriter,r *http.Request) {
 	if !decode(w,r,&in){return}
 	if in.ID==""||strings.ContainsAny(in.ID,"/?#"){writeError(w,400,"Nieprawidłowe ID interfejsu");return}
 	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
-	out,err:=s.routerWrite(r.Context(),d,http.MethodPatch,"interface/"+url.PathEscape(in.ID),map[string]string{"disabled":strconv.FormatBool(in.Disabled)})
+	out,err:=s.routerWrite(r.Context(),d,http.MethodPut,"interface/"+url.PathEscape(in.ID),map[string]string{"disabled":strconv.FormatBool(in.Disabled)})
 	if err!=nil{writeError(w,502,"Nie udało się zmienić stanu interfejsu: "+err.Error());return}
 	s.audit(r,"interface.toggle",d.Name+" · "+in.ID+" · disabled="+strconv.FormatBool(in.Disabled))
 	write(w,200,map[string]any{"ok":true,"result":out})
