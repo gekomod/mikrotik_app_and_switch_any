@@ -125,10 +125,10 @@
 <div id="device-modal" class="modal hidden"><div class="modal-card"><div class="modal-head"><div><p class="eyebrow">NOWE URZĄDZENIE</p><h2>Dodaj MikroTik</h2></div><button id="modal-close" class="icon-btn" aria-label="Zamknij">×</button></div>
 <form id="device-form">
 <label>Nazwa urządzenia<input name="name" required placeholder="np. gw-dom"></label>
-<div class="form-row"><label>Adres IP / host<input name="address" required placeholder="192.168.1.1"></label><label>Port HTTP<input name="port" type="number" min="1" max="65535" value="80" required></label></div>
+<div class="form-row"><label>Adres IP / host<input name="address" required placeholder="192.168.1.1"></label><label>Transport<select name="transport"><option value="http" selected>HTTP (zalecane) — port 80</option><option value="https">HTTPS — port 443</option></select></label></div><label>Port usługi REST<input name="port" type="number" min="1" max="65535" value="80" required></label>
 <div class="form-row"><label>Login RouterOS<input name="username" required autocomplete="off"></label><label>Hasło RouterOS<input name="password" type="password" required autocomplete="new-password"></label></div>
 <label>Lokalizacja<input name="location" placeholder="np. Serwerownia / Chybie"></label>
-<label class="check-label"><input name="tls_skip_verify" type="checkbox"> Akceptuj certyfikat TLS urządzenia (np. self-signed)</label>
+<label class="check-label"><input name="tls_skip_verify" type="checkbox"> Akceptuj certyfikat TLS urządzenia (dotyczy HTTPS)</label>
 <p class="muted tiny">Dane logowania są szyfrowane kluczem przechowywanym w katalogu danych serwera. Hasło nie jest zwracane przez API.</p>
 <div class="modal-actions"><button type="button" id="test-device" class="secondary">Testuj połączenie</button><button type="submit" class="primary">Zapisz urządzenie</button></div><p id="device-form-error" class="error"></p><pre id="test-output" class="test-output hidden"></pre>
 </form></div></div>
