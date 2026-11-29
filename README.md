@@ -70,6 +70,7 @@ Obecny konektor urządzeń obsługuje RouterOS REST API przez HTTPS. Obsługa SS
 - `POST /api/devices/{id}/backup`
 - `POST /api/devices/{id}/update/check`
 - `POST /api/devices/{id}/update/install`
+- `POST /api/devices/{id}/restart`
 - `GET /api/backups`
 - `GET /api/backups/{filename}`
 - `GET /api/logs`
