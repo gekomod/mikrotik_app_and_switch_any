@@ -335,3 +335,12 @@ func (s *Server) toggleInterface(w http.ResponseWriter,r *http.Request) {
 	s.audit(r,"interface.toggle",d.Name+" · "+in.ID+" · disabled="+strconv.FormatBool(in.Disabled))
 	write(w,200,map[string]any{"ok":true,"result":out})
 }
+
+func (s *Server) restartDevice(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r);!ok{writeError(w,401,"authentication required");return}
+	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
+	out,err:=s.routerExecute(r.Context(),d,"/system/reboot")
+	if err!=nil{writeError(w,502,"Nie udało się wysłać polecenia restartu: "+err.Error());return}
+	s.audit(r,"device.reboot",d.Name+" — restart zlecony")
+	write(w,202,map[string]any{"accepted":true,"result":out})
+}
