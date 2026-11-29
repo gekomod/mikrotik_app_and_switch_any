@@ -33,6 +33,7 @@ type networkScanResult struct {
 	RouterOS string `json:"routeros"`
 	SSH bool `json:"ssh"`
 	REST string `json:"rest"`
+	RESTPort int `json:"rest_port"`
 	Method string `json:"method"`
 	LastSeen string `json:"last_seen"`
 	FoundBy string `json:"found_by"`
@@ -144,6 +145,7 @@ func scanNetworkHost(ctx context.Context, ip netip.Addr, ports []int, timeout ti
 	restPort := 0
 	if open[443] { restPort = 443 } else if open[80] { restPort = 80 }
 	if restPort != 0 {
+		out.RESTPort = restPort
 		scheme := "https"
 		if restPort == 80 { scheme = "http" }
 		base := fmt.Sprintf("%s://%s:%d/rest", scheme, ip.String(), restPort)
