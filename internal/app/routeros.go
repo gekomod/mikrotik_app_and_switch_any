@@ -1,0 +1,183 @@
+package app
+
+import (
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type deviceInput struct {
+	Name string `json:"name"`
+	Address string `json:"address"`
+	Port int `json:"port"`
+	Username string `json:"username"`
+	Password string `json:"password"`
+	Location string `json:"location"`
+	TLSSkipVerify bool `json:"tls_skip_verify"`
+}
+
+type storedDevice struct {
+	ID int `json:"id"`
+	Name string `json:"name"`
+	Address string `json:"address"`
+	Port int `json:"port"`
+	Transport string `json:"transport"`
+	Location string `json:"location"`
+	Model string `json:"model"`
+	Version string `json:"routeros_version"`
+	Status string `json:"status"`
+	LastSeen *string `json:"last_seen"`
+	TLSSkipVerify bool `json:"tls_skip_verify"`
+	Username string `json:"-"`
+	Password []byte `json:"-"`
+}
+
+func (s *Server) readDevice(id string) (storedDevice, error) {
+	var d storedDevice
+	var skip int
+	err := s.db.QueryRow(`SELECT id,name,address,port,transport,location,model,routeros_version,status,last_seen,tls_skip_verify,username,encrypted_password FROM devices WHERE id=?`, id).
+		Scan(&d.ID,&d.Name,&d.Address,&d.Port,&d.Transport,&d.Location,&d.Model,&d.Version,&d.Status,&d.LastSeen,&skip,&d.Username,&d.Password)
+	d.TLSSkipVerify = skip != 0
+	if err != nil { return d, err }
+	if len(d.Password)>0 {
+		plain, e := unseal(s.key, d.Password); if e != nil { return d, e }; d.Password = plain
+	}
+	return d,nil
+}
+
+func (s *Server) addDevice(w http.ResponseWriter, r *http.Request) {
+	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
+	var in deviceInput
+	if !decode(w,r,&in) { return }
+	in.Name=strings.TrimSpace(in.Name); in.Address=strings.TrimSpace(in.Address); in.Username=strings.TrimSpace(in.Username)
+	if in.Name=="" || in.Address=="" || in.Username=="" || in.Password=="" { writeError(w,400,"Nazwa, adres, login i hasło są wymagane"); return }
+	if net.ParseIP(in.Address)==nil && (strings.ContainsAny(in.Address," /?#") || len(in.Address)>253) { writeError(w,400,"Nieprawidłowy adres hosta"); return }
+	if in.Port==0 { in.Port=443 }; if in.Port<1 || in.Port>65535 { writeError(w,400,"Nieprawidłowy port"); return }
+	encrypted,err:=seal(s.key,[]byte(in.Password)); if err!=nil { writeError(w,500,"Nie można zaszyfrować hasła"); return }
+	_,err=s.db.Exec(`INSERT INTO devices(name,address,port,transport,location,username,encrypted_password,tls_skip_verify,status) VALUES(?,?,?,'routeros-rest',?,?,?,?,'unknown')`,in.Name,in.Address,in.Port,in.Location,in.Username,encrypted,boolInt(in.TLSSkipVerify))
+	if err!=nil { writeError(w,409,"Urządzenie o takim adresie i porcie już istnieje"); return }
+	s.audit(r,"device.add",in.Name+" ("+in.Address+")")
+	write(w,201,map[string]any{"ok":true})
+}
+
+func (s *Server) testDevice(w http.ResponseWriter,r *http.Request) {
+	var in deviceInput
+	if !decode(w,r,&in) { return }
+	if in.Port==0 { in.Port=443 }
+	if in.Address=="" || in.Username=="" || in.Password=="" { writeError(w,400,"Podaj adres, login i hasło"); return }
+	d:=storedDevice{Name:in.Name,Address:in.Address,Port:in.Port,Username:in.Username,Password:[]byte(in.Password),TLSSkipVerify:in.TLSSkipVerify}
+	data,err:=s.routerGet(r.Context(),d,"system/resource")
+	if err!=nil { writeError(w,502,"Test połączenia nieudany: "+err.Error()); return }
+	write(w,200,map[string]any{"ok":true,"resource":data})
+}
+
+func boolInt(v bool) int { if v { return 1 }; return 0 }
+
+func (s *Server) routerGet(ctx context.Context,d storedDevice, endpoint string) (json.RawMessage,error) {
+	if d.Transport=="snmp" { return nil,fmt.Errorf("SNMP nie jest jeszcze obsługiwany przez ten konektor") }
+	if strings.Contains(endpoint,"..") || strings.HasPrefix(endpoint,"/") { return nil,fmt.Errorf("invalid RouterOS endpoint") }
+	scheme:="https"
+	u:=url.URL{Scheme:scheme,Host:net.JoinHostPort(d.Address,strconv.Itoa(d.Port)),Path:"/rest/"+endpoint}
+	req,err:=http.NewRequestWithContext(ctx,http.MethodGet,u.String(),nil); if err!=nil{return nil,err}
+	req.SetBasicAuth(d.Username,string(d.Password)); req.Header.Set("Accept","application/json")
+	tr:=&http.Transport{TLSClientConfig:&tls.Config{MinVersion:tls.VersionTLS12,InsecureSkipVerify:d.TLSSkipVerify},ResponseHeaderTimeout:8*time.Second}
+	client:=&http.Client{Transport:tr,Timeout:12*time.Second}
+	resp,err:=client.Do(req); if err!=nil{return nil,err}; defer resp.Body.Close()
+	body,err:=io.ReadAll(io.LimitReader(resp.Body,2<<20)); if err!=nil{return nil,err}
+	if resp.StatusCode<200 || resp.StatusCode>=300 { return nil,fmt.Errorf("RouterOS HTTP %d: %s",resp.StatusCode,strings.TrimSpace(string(body))) }
+	if len(body)==0 { return json.RawMessage("null"),nil }
+	if !json.Valid(body) { return json.RawMessage(strconv.Quote(string(body))),nil }
+	return json.RawMessage(body),nil
+}
+
+func (s *Server) deleteDevice(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
+	id:=r.PathValue("id")
+	d,err:=s.readDevice(id); if err!=nil { writeError(w,404,"Urządzenie nie istnieje"); return }
+	if _,err=s.db.Exec("DELETE FROM devices WHERE id=?",id); err!=nil { writeError(w,500,"Nie udało się usunąć urządzenia"); return }
+	s.audit(r,"device.delete",d.Name)
+	write(w,200,map[string]any{"ok":true})
+}
+
+func (s *Server) deviceResource(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
+	d,err:=s.readDevice(r.PathValue("id")); if err!=nil { writeError(w,404,"Urządzenie nie istnieje"); return }
+	data,err:=s.routerGet(r.Context(),d,"system/resource"); if err!=nil { writeError(w,502,err.Error()); return }
+	_,_=s.db.Exec("UPDATE devices SET status='online',last_seen=CURRENT_TIMESTAMP WHERE id=?",d.ID)
+	write(w,200,map[string]any{"resource":data})
+}
+
+func (s *Server) deviceInterfaces(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
+	d,err:=s.readDevice(r.PathValue("id")); if err!=nil { writeError(w,404,"Urządzenie nie istnieje"); return }
+	data,err:=s.routerGet(r.Context(),d,"interface"); if err!=nil { writeError(w,502,err.Error()); return }
+	write(w,200,map[string]any{"items":data})
+}
+
+func (s *Server) deviceCommand(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
+	var in struct{ Command string `json:"command"` }
+	if !decode(w,r,&in) { return }
+	allowed:=map[string]string{
+		"/system resource print":"system/resource",
+		"/system health print":"system/health",
+		"/interface print":"interface",
+		"/ip address print":"ip/address",
+		"/ip route print":"ip/route",
+		"/ip firewall filter print":"ip/firewall/filter",
+		"/interface bridge print":"interface/bridge",
+		"/interface vlan print":"interface/vlan",
+		"/log print":"log",
+	}
+	endpoint,ok:=allowed[strings.TrimSpace(in.Command)]
+	if !ok { writeError(w,400,"Dozwolone są wyłącznie komendy odczytowe z listy szablonów"); return }
+	d,err:=s.readDevice(r.PathValue("id")); if err!=nil { writeError(w,404,"Urządzenie nie istnieje"); return }
+	data,err:=s.routerGet(r.Context(),d,endpoint); if err!=nil { writeError(w,502,err.Error()); return }
+	s.audit(r,"device.command",d.Name+": "+in.Command)
+	write(w,200,map[string]any{"command":in.Command,"output":data})
+}
+
+func (s *Server) createBackup(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
+	d,err:=s.readDevice(r.PathValue("id")); if err!=nil { writeError(w,404,"Urządzenie nie istnieje"); return }
+	data,err:=s.routerGet(r.Context(),d,"export"); if err!=nil { writeError(w,502,"Eksport konfiguracji nieudany: "+err.Error()); return }
+	dir:=filepath.Join(s.dataDir,"backups"); if err=os.MkdirAll(dir,0700); err!=nil { writeError(w,500,"Nie można utworzyć katalogu backupów"); return }
+	name:=fmt.Sprintf("%d-%s-%s.rsc",d.ID,time.Now().Format("20060102-150405"),safeName(d.Name))
+	if err=os.WriteFile(filepath.Join(dir,name),[]byte(*dataString(data)),0600); err!=nil { writeError(w,500,"Nie można zapisać backupu"); return }
+	s.audit(r,"backup.create",d.Name+" → "+name)
+	write(w,201,map[string]any{"ok":true,"filename":name})
+}
+
+func dataString(b []byte) *string { v:=string(b); return &v }
+func safeName(s string) string { s=strings.ToLower(s); var b strings.Builder; for _,r:=range s { if r>='a'&&r<='z'||r>='0'&&r<='9'||r=='-'||r=='_' { b.WriteRune(r) } else if r==' ' { b.WriteByte('-') } }; if b.Len()==0{return "device"}; return b.String() }
+
+func (s *Server) listBackups(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
+	dir:=filepath.Join(s.dataDir,"backups"); entries,_:=os.ReadDir(dir); items:=[]map[string]any{}
+	for _,e:=range entries { if e.IsDir() {continue}; info,err:=e.Info(); if err==nil {items=append(items,map[string]any{"filename":e.Name(),"size":info.Size(),"modified_at":info.ModTime()})} }
+	write(w,200,map[string]any{"items":items})
+}
+
+func (s *Server) audit(r *http.Request,action,details string) {
+	user,_:=s.sessionUser(r)
+	_,_=s.db.Exec("INSERT INTO audit_events(username,action,details) VALUES(?,?,?)",user,action,details)
+}
+
+func (s *Server) listLogs(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
+	rows,err:=s.db.Query("SELECT id,username,action,details,created_at FROM audit_events ORDER BY id DESC LIMIT 300")
+	if err!=nil {writeError(w,500,"database error");return}; defer rows.Close()
+	type item struct{ID int `json:"id"`;Username string `json:"username"`;Action string `json:"action"`;Details string `json:"details"`;CreatedAt string `json:"created_at"`}
+	items:=[]item{};for rows.Next(){var x item;if rows.Scan(&x.ID,&x.Username,&x.Action,&x.Details,&x.CreatedAt)==nil{items=append(items,x)}}
+	write(w,200,map[string]any{"items":items})
+}
