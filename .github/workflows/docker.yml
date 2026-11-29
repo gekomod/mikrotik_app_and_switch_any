@@ -29,6 +29,8 @@ jobs:
           cache: true
       - name: Resolve and verify Go dependencies
         run: go mod tidy
+      - name: Check frontend JavaScript
+        run: node --check cmd/server/web/app.js
       - name: Test
         run: go test ./...
       - name: Build binary
