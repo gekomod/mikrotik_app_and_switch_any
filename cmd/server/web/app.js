@@ -58,7 +58,8 @@ function syncDeviceFormFields(){
  const transport=form.elements.transport.value;
  const version=form.elements.snmp_version.value;
  const isSNMP=transport==="snmp",isV3=isSNMP&&version==="3";
- $("snmp-v1v2-fields").classList.toggle("hidden",!isSNMP);
+ $("snmp-version-row").classList.toggle("hidden",!isSNMP);
+ $("snmp-v1v2-fields").classList.toggle("hidden",!isSNMP||isV3);
  $("snmp-v3-fields").classList.toggle("hidden",!isV3);
  $("routeros-user-label").classList.toggle("hidden",isSNMP);
  form.elements.password.disabled=isV3;
