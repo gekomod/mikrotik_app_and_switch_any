@@ -48,6 +48,7 @@ func New(db *sql.DB, webFS embed.FS, options ...any) http.Handler {
 	mux.HandleFunc("POST /api/devices/test", s.testDevice)
 	mux.HandleFunc("DELETE /api/devices/{id}", s.deleteDevice)
 	mux.HandleFunc("GET /api/devices/{id}/resource", s.deviceResource)
+	mux.HandleFunc("GET /api/devices/{id}/history", s.deviceHistory)
 	mux.HandleFunc("GET /api/devices/{id}/interfaces", s.deviceInterfaces)
 	mux.HandleFunc("GET /api/devices/{id}/security", s.deviceSecurity)
 	mux.HandleFunc("GET /api/devices/{id}/network", s.deviceNetwork)
