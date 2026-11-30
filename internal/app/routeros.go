@@ -90,7 +90,9 @@ func (s *Server) testDevice(w http.ResponseWriter,r *http.Request) {
 	var in deviceInput
 	if !decode(w,r,&in) { return }
 	if in.Port==0 { in.Port=443 }
-	if in.Address=="" || in.Username=="" || in.Password=="" { writeError(w,400,"Podaj adres, login i hasło"); return }
+	if in.Address=="" || in.Password=="" { writeError(w,400,"Podaj adres i hasło lub community SNMP"); return }
+	if in.Transport=="snmp" { if in.Port==0 { in.Port=161 }; d:=storedDevice{Name:in.Name,Address:in.Address,Port:in.Port,Transport:"snmp",SNMPVersion:in.SNMPVersion,Password:[]byte(in.Password)}; data,err:=snmpEndpoint(r.Context(),d,"system/resource"); if err!=nil { writeError(w,502,"Test SNMP nieudany: "+err.Error()); return }; write(w,200,map[string]any{"ok":true,"resource":data}); return }
+	if in.Username=="" { writeError(w,400,"Podaj login RouterOS"); return }
 	if in.Transport=="" { in.Transport="http" }; d:=storedDevice{Name:in.Name,Address:in.Address,Port:in.Port,Transport:in.Transport,Username:in.Username,Password:[]byte(in.Password),TLSSkipVerify:in.TLSSkipVerify}
 	data,err:=s.routerGet(r.Context(),d,"system/resource")
 	if err!=nil { writeError(w,502,"Test połączenia nieudany: "+err.Error()); return }
