@@ -112,7 +112,7 @@ func (s *Server) testDevice(w http.ResponseWriter,r *http.Request) {
 	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
 	var in deviceInput
 	if !decode(w,r,&in) { return }
-	if in.Port==0 { in.Port=443 }
+	if in.Port==0 { if in.Transport=="snmp" { in.Port=161 } else if in.Transport=="http" { in.Port=80 } else { in.Port=443 } }
 	if in.Address=="" || (in.Transport=="snmp" && in.SNMPVersion!="3" && in.Password=="") || (in.Transport!="snmp" && in.Password=="") { writeError(w,400,"Podaj adres i wymagane hasło lub dane SNMP"); return }
 	if in.Transport=="snmp" {
  if in.Port==0{in.Port=161};var secret []byte
