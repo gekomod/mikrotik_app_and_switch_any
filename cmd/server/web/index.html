@@ -97,8 +97,8 @@
         <form id="scan-form">
           <div class="scan-fields">
             <label>Zakres sieci (CIDR)<input name="cidr" required placeholder="np. 192.168.1.0/24" autocomplete="off"><small>Obsługiwane są prywatne sieci IPv4, maksymalnie 1024 adresy.</small></label>
-            <label>Porty do sprawdzenia<input name="ports" value="22,80,443,8728,8729" placeholder="22,80,443,8728,8729"><small>SSH · HTTP · HTTPS/REST · RouterOS API</small></label>
-            <label>Timeout (ms)<input name="timeout_ms" type="number" min="150" max="3000" value="650"></label>
+            <label>Porty do sprawdzenia<input name="ports" value="22,80,443,8728,8729" placeholder="22,80,443,8728,8729"><small>SSH · HTTP · HTTPS/REST · RouterOS API · SNMP/UDP</small></label>
+            <label>Community SNMP<input name="snmp_community" type="password" placeholder="Community skonfigurowane na urządzeniach"></label><label>Wersja SNMP<select name="snmp_version"><option value="2c">SNMP v2c</option><option value="1">SNMP v1</option></select></label><label>Port SNMP<input name="snmp_port" type="number" value="161" min="1" max="65535"></label><label>Timeout (ms)<input name="timeout_ms" type="number" min="150" max="3000" value="650"></label>
             <label>Równoległe skanowanie<input name="workers" type="number" min="1" max="128" value="64"></label>
           </div>
           <div class="scan-credentials">
@@ -199,8 +199,8 @@
 <div id="device-modal" class="modal hidden"><div class="modal-card"><div class="modal-head"><div><p class="eyebrow">NOWE URZĄDZENIE</p><h2>Dodaj MikroTik</h2></div><button id="modal-close" class="icon-btn" aria-label="Zamknij">×</button></div>
 <form id="device-form">
 <label>Nazwa urządzenia<input name="name" required placeholder="np. gw-dom"></label>
-<div class="form-row"><label>Adres IP / host<input name="address" required placeholder="192.168.1.1"></label><label>Transport<select name="transport"><option value="http" selected>HTTP (zalecane) — port 80</option><option value="https">HTTPS — port 443</option></select></label></div><label>Port usługi REST<input name="port" type="number" min="1" max="65535" value="80" required></label>
-<div class="form-row"><label>Login RouterOS<input name="username" required autocomplete="off"></label><label>Hasło RouterOS<input name="password" type="password" required autocomplete="new-password"></label></div>
+<div class="form-row"><label>Adres IP / host<input name="address" required placeholder="192.168.1.1"></label><label>Transport<select name="transport"><option value="http" selected>HTTP (zalecane) — port 80</option><option value="https">HTTPS — port 443</option><option value="snmp">SNMP v1/v2c — port 161</option></select></label></div><label>Port usługi / SNMP<input name="port" type="number" min="1" max="65535" value="80" required></label>
+<div class="form-row"><label>Wersja SNMP<select name="snmp_version"><option value="2c">SNMP v2c</option><option value="1">SNMP v1</option></select></label><label>Community SNMP / hasło<input name="password" type="password" autocomplete="new-password"></label></div><label>Login RouterOS (tylko REST)<input name="username" autocomplete="off"></label>
 <label>Lokalizacja<input name="location" placeholder="np. Serwerownia / Chybie"></label>
 <label class="check-label"><input name="tls_skip_verify" type="checkbox"> Akceptuj certyfikat TLS urządzenia (dotyczy HTTPS)</label>
 <p class="muted tiny">Dane logowania są szyfrowane w bazie panelu. Uwaga: przy HTTP połączenie z routerem nie szyfruje ruchu ani danych logowania — używaj go wyłącznie w zaufanej sieci zarządzającej.</p>
