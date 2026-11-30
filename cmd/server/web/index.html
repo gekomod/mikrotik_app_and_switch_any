@@ -40,8 +40,8 @@
   </div>
 </section>
 <div id="app-view" class="shell hidden">
-  <aside class="topbar">
-    <div class="brand"><div class="brand-logo" role="img" aria-label="MikroTik"></div></div>
+  <header class="topbar template-topbar">
+    <div class="brand"><div class="brand-logo" role="img" aria-label="MikroTik"></div><span class="brand-name">MikroTik Central</span></div>
     <nav id="main-nav">
       <a href="#overview" data-page="overview" class="active"><span>▦</span> Flota</a>
       <a href="#devices" data-page="devices"><span>◈</span> Szczegóły urządzeń</a>
@@ -52,10 +52,10 @@
       <a href="#logs" data-page="logs"><span>◷</span> Zdarzenia i logi</a>
       <a href="#commands" data-page="commands"><span>⌘</span> Komendy</a>
     </nav>
-    <div class="tenant-chip">Instancja lokalna</div><button id="logout" class="topbar-user" type="button" title="Wyloguj">AD</button>
-  </aside>
-  <main class="main">
-    <header><div><p class="eyebrow">CENTRUM ZARZĄDZANIA</p><h1 id="page-title">Przegląd infrastruktury</h1></div><div class="header-right"><span class="live"><i></i> <span id="system-state">System gotowy</span></span></div></header>
+    <div class="tenant-chip">Instancja lokalna</div><button id="logout" class="topbar-user" type="button" title="Wyloguj" aria-label="Wyloguj">AD</button>
+  </header>
+  <main class="main template-main">
+    <div class="workspace-meta"><div><p class="eyebrow">CENTRUM ZARZĄDZANIA</p><h1 id="page-title">Przegląd infrastruktury</h1></div><div class="header-right"><span class="live"><i></i> <span id="system-state">System gotowy</span></span></div></div>
     <section id="overview-page" class="page">
   <div class="fleet-stats">
     <div class="fleet-stat"><div><i class="fleet-dot all"></i>Wszystkie urządzenia</div><strong id="fleet-total">0</strong></div>
@@ -77,7 +77,7 @@
   <div class="fleet-table-card">
     <div class="fleet-table-scroll">
       <div class="fleet-table">
-        <div class="fleet-table-head"><span></span><span>Urządzenie</span><span>Połączenie</span><span>RouterOS</span><span>Płyta / model</span><span>CPU</span><span>RAM</span><span>Temp.</span><span>Napięcie</span><span>Uptime</span><span></span></div>
+        <div class="fleet-table-head"><span class="fleet-select-head"></span><span></span><span>Urządzenie</span><span>Połączenie</span><span>RouterOS</span><span>Płyta</span><span>CPU</span><span>RAM</span><span>Temp.</span><span>Napięcie</span><span>Uptime</span></div>
         <div class="fleet-group"><span>⌄</span><b>Wszystkie urządzenia</b><small id="fleet-group-count">0</small></div>
         <div id="overview-devices"><div class="fleet-empty">Nie dodano jeszcze urządzeń. Dodaj MikroTik lub wyszukaj go w sieci.</div></div>
       </div>
