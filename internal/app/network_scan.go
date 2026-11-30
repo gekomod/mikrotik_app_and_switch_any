@@ -24,6 +24,9 @@ type networkScanRequest struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
 	TLSSkipVerify bool `json:"tls_skip_verify"`
+	SNMPCommunity string `json:"snmp_community"`
+	SNMPVersion string `json:"snmp_version"`
+	SNMPPort int `json:"snmp_port"`
 }
 
 type networkScanResult struct {
@@ -137,8 +140,18 @@ func scanNetworkHost(ctx context.Context, ip netip.Addr, ports []int, timeout ti
 	close(ch)
 	open := map[int]bool{}
 	for p := range ch { if p.open { open[p.port] = true } }
+	snmpInfo := map[string]string(nil)
+	if in.SNMPCommunity != "" {
+		port:=in.SNMPPort; if port==0 { port=161 }; version:=in.SNMPVersion; if version=="" { version="2c" }
+		if info,err:=probeSNMP(ctx,ip.String(),uint16(port),in.SNMPCommunity,version,timeout); err==nil { snmpInfo=info; open[port]=true }
+	}
 	if len(open) == 0 { return networkScanResult{}, false }
 	out := networkScanResult{IP: ip.String(), Identity: "—", Model: "—", RouterOS: "—", SSH: open[22], REST: "Niepotwierdzony", Method: "TCP connect", LastSeen: time.Now().Format(time.RFC3339), FoundBy: "Skan portów TCP", Status: "Online"}
+	if snmpInfo!=nil {
+		out.Identity=snmpInfo["name"]; if out.Identity=="" { out.Identity=ip.String() }
+		out.Model=snmpInfo["descr"]; if out.Model=="" { out.Model="Urządzenie SNMP" }
+		out.Method="SNMP"; out.FoundBy="SNMP"; out.REST="SNMP dostępny"
+	}
 	for port := range open { out.OpenPorts = append(out.OpenPorts, port) }
 	// RouterOS REST is served by the WebFig service. First probe without credentials;
 	// credentials are sent only after the endpoint explicitly asks for authentication.
