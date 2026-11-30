@@ -66,9 +66,13 @@ function renderDeviceHeader(){
  return '<div class="device-template-heading"><div class="device-template-heading-main"><span class="fleet-row-dot '+(d.status==="online"?"online":"offline")+'"></span><div><h2>'+escapeHTML(d.name)+'</h2><p>'+escapeHTML(model)+' · '+escapeHTML(d.address)+':'+d.port+' · '+escapeHTML(d.location||"Brak lokalizacji")+'</p></div><span class="device-template-status '+(d.status==="online"?"online":"offline")+'">'+status(d)+'</span></div><div class="device-template-heading-meta"><span>RouterOS <b>'+escapeHTML(version)+'</b></span><span>Ostatni kontakt <b>'+escapeHTML(date(d.last_seen))+'</b></span></div></div>';
 }
 function templateMetric(label,value,meta,icon,color=""){return '<article class="device-template-metric"><div><span>'+icon+'</span>'+label+'</div><strong '+(color?'style="color:'+color+'"':'')+'>'+escapeHTML(value??"—")+'</strong><small>'+escapeHTML(meta||"")+'</small></article>'}
-function renderTemplateOverview(res,ifs,network){
- const r=firstResource(res.resource),h=res.health,cpu=r["cpu-load"]===undefined?"—":r["cpu-load"]+"%",total=Number(r["total-memory"]),free=Number(r["free-memory"]),ram=total>0&&Number.isFinite(free)?Math.round((total-free)/total*100)+"%":"—",temp=healthValue(h,"temperature"),volt=healthValue(h,"voltage");
- const metrics=templateMetric("CPU",cpu,"Obciążenie procesora","◉")+templateMetric("RAM",ram,total>0?Math.round(total/1048576)+" MiB pamięci":"Pamięć operacyjna","▤")+templateMetric("Temperatura",temp===null?"—":temp+"°C","Czujnik urządzenia","♨",Number(temp)>=70?"#b84d4d":"")+templateMetric("Napięcie",volt===null?"—":volt+" V","Zasilanie urządzenia","ϟ")+templateMetric("Uptime",formatUptime(r.uptime),"Czas od uruchomienia","◷");
+function renderTemplateOverview(res,ifs,network,history=[]){
+ const r=firstResource(res.resource),h=res.health,cpuN=Number(r["cpu-load"]),cpu=Number.isFinite(cpuN)?cpuN+"%":"—",total=Number(r["total-memory"]),free=Number(r["free-memory"]),ramN=total>0&&Number.isFinite(free)?Math.round((total-free)/total*100):null,ram=ramN===null?"—":ramN+"%",temp=healthValue(h,"temperature"),volt=healthValue(h,"voltage");
+ const samples=Array.isArray(history)?history:[];
+ const cpuHistory=samples.map(x=>x.cpu_load).filter(x=>x!==null&&x!==undefined);
+ const ramHistory=samples.map(x=>{const t=Number(x.total_memory),f=Number(x.free_memory);return t>0?Math.round((t-f)/t*100):null}).filter(x=>x!==null);
+ const tempHistory=samples.map(x=>x.temperature_c).filter(x=>x!==null&&x!==undefined);
+ const metrics=templateMetric("CPU",cpu,"Obciążenie procesora","◉","",Number.isFinite(cpuN)?cpuN:null,cpuHistory)+templateMetric("RAM",ram,total>0?Math.round(total/1048576)+" MiB pamięci":"Pamięć operacyjna","▤","",ramN,ramHistory)+templateMetric("Temperatura",temp===null?"—":temp+"°C","Czujnik urządzenia","♨",Number(temp)>=70?"#b84d4d":"",null,tempHistory)+templateMetric("Napięcie",volt===null?"—":volt+" V","Zasilanie urządzenia","ϟ","",null,[])+templateMetric("Uptime",formatUptime(r.uptime),"Czas od uruchomienia","◷","",null,[]);
  const info=[["Model",r["board-name"]||currentDevice.model],["RouterOS",r.version||currentDevice.routeros_version],["Procesor",r.cpu],["Rdzenie",r["cpu-count"]],["Architektura",r["architecture-name"]],["Pamięć całkowita",total>0?Math.round(total/1048576)+" MiB":null],["Adres zarządzania",currentDevice.address],["Czas odczytu",new Date().toLocaleString("pl-PL")]].filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=="");
  const services=asRows(network["ip/service"]);
  const serviceHtml=services.length?services.map(x=>'<span class="device-service-chip '+(String(x.disabled)==="true"?"disabled":(["telnet","ftp","www"].includes(x.name)?"warning":"") )+'">'+escapeHTML(x.name||"Usługa")+(String(x.disabled)==="true"?" · wyłączona":"")+'</span>').join(""):'<span class="muted tiny">Brak danych o usługach lub brak uprawnień.</span>';
@@ -114,10 +118,11 @@ async function refreshDevice(){
    await loadDevices();return;
   }
   const [res,ifs,network,firewall]=await Promise.all([api("/api/devices/"+currentDevice.id+"/resource"),api("/api/devices/"+currentDevice.id+"/interfaces"),api("/api/devices/"+currentDevice.id+"/network"),api("/api/devices/"+currentDevice.id+"/firewall")]);
+  const historyData=await api("/api/devices/"+currentDevice.id+"/history").catch(()=>({items:[]}));
   deviceMetrics[currentDevice.id]=res;
   $("device-detail").innerHTML=renderDeviceHeader();
   const n=network.items||{},fw=firewall.items||{};window.deviceFirewallCache=fw;
-  $("device-overview-content").innerHTML=renderTemplateOverview(res,ifs.items||[],n);
+  $("device-overview-content").innerHTML=renderTemplateOverview(res,ifs.items||[],n,historyData.items||[]);
   $("interface-list").innerHTML=renderEthernet(asRows(ifs.items));
   renderBridge(n);
   renderFirewallView("filter",fw);
