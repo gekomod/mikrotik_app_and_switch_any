@@ -27,7 +27,13 @@ type deviceInput struct {
 	Location string `json:"location"`
 	TLSSkipVerify bool `json:"tls_skip_verify"`
 	Transport string `json:"transport"`
-	SNMPVersion string `json:"snmp_version"`
+	 SNMPVersion string `json:"snmp_version"`
+ SNMPLevel string `json:"snmp_level"`
+ SNMPAuthProtocol string `json:"snmp_auth_protocol"`
+ SNMPAuthPassword string `json:"snmp_auth_password"`
+ SNMPPrivProtocol string `json:"snmp_priv_protocol"`
+ SNMPPrivPassword string `json:"snmp_priv_password"`
+ SNMPContextName string `json:"snmp_context_name"`
 }
 
 type storedDevice struct {
@@ -45,6 +51,7 @@ type storedDevice struct {
 	TLSSkipVerify bool `json:"tls_skip_verify"`
 	Username string `json:"-"`
 	Password []byte `json:"-"`
+ SNMPCredentials snmpCredentials `json:"-"`
 }
 
 func (s *Server) readDevice(id string) (storedDevice, error) {
@@ -55,8 +62,9 @@ func (s *Server) readDevice(id string) (storedDevice, error) {
 	d.TLSSkipVerify = skip != 0
 	if err != nil { return d, err }
 	if len(d.Password)>0 {
-		plain, e := unseal(s.key, d.Password); if e != nil { return d, e }; d.Password = plain
-	}
+ plain,e:=unseal(s.key,d.Password);if e!=nil{return d,e};d.Password=plain
+ if d.Transport=="snmp" && d.SNMPVersion=="3" { if e=json.Unmarshal(plain,&d.SNMPCredentials);e!=nil{return d,e} }
+}
 	return d,nil
 }
 
@@ -68,15 +76,29 @@ func (s *Server) addDevice(w http.ResponseWriter, r *http.Request) {
 	if in.Name=="" || in.Address=="" { writeError(w,400,"Nazwa i adres są wymagane"); return }
 	if net.ParseIP(in.Address)==nil && (strings.ContainsAny(in.Address," /?#") || len(in.Address)>253) { writeError(w,400,"Nieprawidłowy adres hosta"); return }
 	if in.Transport=="snmp" {
-		if in.Password=="" { writeError(w,400,"Podaj community SNMP"); return }
-		if in.SNMPVersion=="" { in.SNMPVersion="2c" }; if in.SNMPVersion!="1" && in.SNMPVersion!="2c" { writeError(w,400,"Obsługiwane wersje SNMP: v1 i v2c"); return }
-		if in.Port==0 { in.Port=161 }; if in.Port<1 || in.Port>65535 { writeError(w,400,"Nieprawidłowy port SNMP"); return }
-		if _,err:=probeSNMP(r.Context(),in.Address,uint16(in.Port),in.Password,in.SNMPVersion,2*time.Second); err!=nil { writeError(w,502,"Test SNMP nieudany: "+err.Error()); return }
-		encrypted,err:=seal(s.key,[]byte(in.Password)); if err!=nil { writeError(w,500,"Nie można zaszyfrować community SNMP"); return }
-		_,err=s.db.Exec("INSERT INTO devices(name,address,port,transport,snmp_version,location,username,encrypted_password,tls_skip_verify,status) VALUES(?,?,?,'snmp',?,?, '',?,?, 'online')",in.Name,in.Address,in.Port,in.SNMPVersion,in.Location,encrypted,0)
-		if err!=nil { writeError(w,409,"Urządzenie o takim adresie i porcie już istnieje"); return }
-		s.audit(r,"device.add.snmp",in.Name+" ("+in.Address+")"); write(w,201,map[string]any{"ok":true}); return
-	}
+  if in.SNMPVersion=="" {in.SNMPVersion="2c"}
+  if in.SNMPVersion!="1"&&in.SNMPVersion!="2c"&&in.SNMPVersion!="3"{writeError(w,400,"Obsługiwane wersje SNMP: v1, v2c i v3");return}
+  if in.Port==0{in.Port=161};if in.Port<1||in.Port>65535{writeError(w,400,"Nieprawidłowy port SNMP");return}
+  var secret []byte
+  if in.SNMPVersion=="3" {
+   level:=in.SNMPLevel;if level==""{level="authPriv"}
+   if in.Username==""{writeError(w,400,"SNMPv3 wymaga nazwy użytkownika");return}
+   if level!="noAuthNoPriv"&&level!="authNoPriv"&&level!="authPriv"{writeError(w,400,"Nieprawidłowy poziom zabezpieczeń SNMPv3");return}
+   if level!="noAuthNoPriv"&&(in.SNMPAuthPassword==""||len(in.SNMPAuthPassword)<8){writeError(w,400,"Hasło uwierzytelniania SNMPv3 musi mieć co najmniej 8 znaków");return}
+   if level=="authPriv"&&(in.SNMPPrivPassword==""||len(in.SNMPPrivPassword)<8){writeError(w,400,"Hasło szyfrowania SNMPv3 musi mieć co najmniej 8 znaków");return}
+   if in.SNMPAuthProtocol==""{in.SNMPAuthProtocol="SHA"};if in.SNMPPrivProtocol==""{in.SNMPPrivProtocol="AES"}
+   cfg:=snmpCredentials{Username:in.Username,Level:level,AuthProtocol:in.SNMPAuthProtocol,AuthPassword:in.SNMPAuthPassword,PrivProtocol:in.SNMPPrivProtocol,PrivPassword:in.SNMPPrivPassword,ContextName:in.SNMPContextName}
+   var e error;secret,e=json.Marshal(cfg);if e!=nil{writeError(w,500,"Nie można przygotować danych SNMPv3");return}
+   if _,e=probeSNMPWithCredentials(r.Context(),in.Address,uint16(in.Port),"","3",cfg,3*time.Second);e!=nil{writeError(w,502,"Test SNMPv3 nieudany: "+e.Error());return}
+  } else {
+   if in.Password==""{writeError(w,400,"Podaj community SNMP");return};secret=[]byte(in.Password)
+   if _,e:=probeSNMP(r.Context(),in.Address,uint16(in.Port),in.Password,in.SNMPVersion,2*time.Second);e!=nil{writeError(w,502,"Test SNMP nieudany: "+e.Error());return}
+  }
+  encrypted,e:=seal(s.key,secret);if e!=nil{writeError(w,500,"Nie można zaszyfrować danych SNMP");return}
+  _,e=s.db.Exec("INSERT INTO devices(name,address,port,transport,snmp_version,location,username,encrypted_password,tls_skip_verify,status) VALUES(?,?,?,'snmp',?,?,'',?,?,'online')",in.Name,in.Address,in.Port,in.SNMPVersion,in.Location,encrypted,0)
+  if e!=nil{writeError(w,409,"Urządzenie o takim adresie i porcie już istnieje");return}
+  s.audit(r,"device.add.snmp",in.Name+" ("+in.Address+")");write(w,201,map[string]any{"ok":true});return
+ }
 	if in.Username=="" || in.Password=="" { writeError(w,400,"Login i hasło RouterOS są wymagane"); return }
 	if in.Transport=="" { in.Transport="http" }; if in.Transport!="http" && in.Transport!="https" { writeError(w,400,"Transport musi być HTTP lub HTTPS"); return }; if in.Port==0 { if in.Transport=="http" { in.Port=80 } else { in.Port=443 } }; if in.Port<1 || in.Port>65535 { writeError(w,400,"Nieprawidłowy port"); return }
 	encrypted,err:=seal(s.key,[]byte(in.Password)); if err!=nil { writeError(w,500,"Nie można zaszyfrować hasła"); return }
@@ -92,7 +114,17 @@ func (s *Server) testDevice(w http.ResponseWriter,r *http.Request) {
 	if !decode(w,r,&in) { return }
 	if in.Port==0 { in.Port=443 }
 	if in.Address=="" || in.Password=="" { writeError(w,400,"Podaj adres i hasło lub community SNMP"); return }
-	if in.Transport=="snmp" { if in.Port==0 { in.Port=161 }; d:=storedDevice{Name:in.Name,Address:in.Address,Port:in.Port,Transport:"snmp",SNMPVersion:in.SNMPVersion,Password:[]byte(in.Password)}; data,err:=snmpEndpoint(r.Context(),d,"system/resource"); if err!=nil { writeError(w,502,"Test SNMP nieudany: "+err.Error()); return }; write(w,200,map[string]any{"ok":true,"resource":data}); return }
+	if in.Transport=="snmp" {
+ if in.Port==0{in.Port=161};var secret []byte
+ d:=storedDevice{Name:in.Name,Address:in.Address,Port:in.Port,Transport:"snmp",SNMPVersion:in.SNMPVersion}
+ if in.SNMPVersion=="3" {
+  cfg:=snmpCredentials{Username:in.Username,Level:in.SNMPLevel,AuthProtocol:in.SNMPAuthProtocol,AuthPassword:in.SNMPAuthPassword,PrivProtocol:in.SNMPPrivProtocol,PrivPassword:in.SNMPPrivPassword,ContextName:in.SNMPContextName}
+  var e error;secret,e=json.Marshal(cfg);if e!=nil{writeError(w,400,"Nieprawidłowe dane SNMPv3");return};d.SNMPCredentials=cfg
+ } else {secret=[]byte(in.Password)}
+ d.Password=secret
+ data,e:=snmpEndpoint(r.Context(),d,"system/resource");if e!=nil{writeError(w,502,"Test SNMP nieudany: "+e.Error());return}
+ write(w,200,map[string]any{"ok":true,"resource":data});return
+}
 	if in.Username=="" { writeError(w,400,"Podaj login RouterOS"); return }
 	if in.Transport=="" { in.Transport="http" }; d:=storedDevice{Name:in.Name,Address:in.Address,Port:in.Port,Transport:in.Transport,Username:in.Username,Password:[]byte(in.Password),TLSSkipVerify:in.TLSSkipVerify}
 	data,err:=s.routerGet(r.Context(),d,"system/resource")
