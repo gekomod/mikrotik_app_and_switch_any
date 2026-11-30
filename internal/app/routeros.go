@@ -26,6 +26,7 @@ type deviceInput struct {
 	Location string `json:"location"`
 	TLSSkipVerify bool `json:"tls_skip_verify"`
 	Transport string `json:"transport"`
+	SNMPVersion string `json:"snmp_version"`
 }
 
 type storedDevice struct {
@@ -34,6 +35,7 @@ type storedDevice struct {
 	Address string `json:"address"`
 	Port int `json:"port"`
 	Transport string `json:"transport"`
+	SNMPVersion string `json:"snmp_version"`
 	Location string `json:"location"`
 	Model string `json:"model"`
 	Version string `json:"routeros_version"`
@@ -47,8 +49,8 @@ type storedDevice struct {
 func (s *Server) readDevice(id string) (storedDevice, error) {
 	var d storedDevice
 	var skip int
-	err := s.db.QueryRow(`SELECT id,name,address,port,transport,location,model,routeros_version,status,last_seen,tls_skip_verify,username,encrypted_password FROM devices WHERE id=?`, id).
-		Scan(&d.ID,&d.Name,&d.Address,&d.Port,&d.Transport,&d.Location,&d.Model,&d.Version,&d.Status,&d.LastSeen,&skip,&d.Username,&d.Password)
+	err := s.db.QueryRow(`SELECT id,name,address,port,transport,snmp_version,location,model,routeros_version,status,last_seen,tls_skip_verify,username,encrypted_password FROM devices WHERE id=?`, id).
+		Scan(&d.ID,&d.Name,&d.Address,&d.Port,&d.Transport,&d.SNMPVersion,&d.Location,&d.Model,&d.Version,&d.Status,&d.LastSeen,&skip,&d.Username,&d.Password)
 	d.TLSSkipVerify = skip != 0
 	if err != nil { return d, err }
 	if len(d.Password)>0 {
@@ -62,11 +64,22 @@ func (s *Server) addDevice(w http.ResponseWriter, r *http.Request) {
 	var in deviceInput
 	if !decode(w,r,&in) { return }
 	in.Name=strings.TrimSpace(in.Name); in.Address=strings.TrimSpace(in.Address); in.Username=strings.TrimSpace(in.Username)
-	if in.Name=="" || in.Address=="" || in.Username=="" || in.Password=="" { writeError(w,400,"Nazwa, adres, login i hasło są wymagane"); return }
+	if in.Name=="" || in.Address=="" { writeError(w,400,"Nazwa i adres są wymagane"); return }
 	if net.ParseIP(in.Address)==nil && (strings.ContainsAny(in.Address," /?#") || len(in.Address)>253) { writeError(w,400,"Nieprawidłowy adres hosta"); return }
+	if in.Transport=="snmp" {
+		if in.Password=="" { writeError(w,400,"Podaj community SNMP"); return }
+		if in.SNMPVersion=="" { in.SNMPVersion="2c" }; if in.SNMPVersion!="1" && in.SNMPVersion!="2c" { writeError(w,400,"Obsługiwane wersje SNMP: v1 i v2c"); return }
+		if in.Port==0 { in.Port=161 }; if in.Port<1 || in.Port>65535 { writeError(w,400,"Nieprawidłowy port SNMP"); return }
+		if _,err:=probeSNMP(r.Context(),in.Address,uint16(in.Port),in.Password,in.SNMPVersion,2*time.Second); err!=nil { writeError(w,502,"Test SNMP nieudany: "+err.Error()); return }
+		encrypted,err:=seal(s.key,[]byte(in.Password)); if err!=nil { writeError(w,500,"Nie można zaszyfrować community SNMP"); return }
+		_,err=s.db.Exec("INSERT INTO devices(name,address,port,transport,snmp_version,location,username,encrypted_password,tls_skip_verify,status) VALUES(?,?,?,'snmp',?,?, '',?,?, 'online')",in.Name,in.Address,in.Port,in.SNMPVersion,in.Location,encrypted,0)
+		if err!=nil { writeError(w,409,"Urządzenie o takim adresie i porcie już istnieje"); return }
+		s.audit(r,"device.add.snmp",in.Name+" ("+in.Address+")"); write(w,201,map[string]any{"ok":true}); return
+	}
+	if in.Username=="" || in.Password=="" { writeError(w,400,"Login i hasło RouterOS są wymagane"); return }
 	if in.Transport=="" { in.Transport="http" }; if in.Transport!="http" && in.Transport!="https" { writeError(w,400,"Transport musi być HTTP lub HTTPS"); return }; if in.Port==0 { if in.Transport=="http" { in.Port=80 } else { in.Port=443 } }; if in.Port<1 || in.Port>65535 { writeError(w,400,"Nieprawidłowy port"); return }
 	encrypted,err:=seal(s.key,[]byte(in.Password)); if err!=nil { writeError(w,500,"Nie można zaszyfrować hasła"); return }
-	_,err=s.db.Exec(`INSERT INTO devices(name,address,port,transport,location,username,encrypted_password,tls_skip_verify,status) VALUES(?,?,?,?,?,?,?,?,'unknown')`,in.Name,in.Address,in.Port,in.Transport,in.Location,in.Username,encrypted,boolInt(in.TLSSkipVerify))
+	_,err=s.db.Exec("INSERT INTO devices(name,address,port,transport,snmp_version,location,username,encrypted_password,tls_skip_verify,status) VALUES(?,?,?,?,?,?,?, ?,?,'unknown')",in.Name,in.Address,in.Port,in.Transport,"2c",in.Location,in.Username,encrypted,boolInt(in.TLSSkipVerify))
 	if err!=nil { writeError(w,409,"Urządzenie o takim adresie i porcie już istnieje"); return }
 	s.audit(r,"device.add",in.Name+" ("+in.Address+")")
 	write(w,201,map[string]any{"ok":true})
@@ -87,7 +100,7 @@ func (s *Server) testDevice(w http.ResponseWriter,r *http.Request) {
 func boolInt(v bool) int { if v { return 1 }; return 0 }
 
 func (s *Server) routerGet(ctx context.Context,d storedDevice, endpoint string) (json.RawMessage,error) {
-	if d.Transport=="snmp" { return nil,fmt.Errorf("SNMP nie jest jeszcze obsługiwany przez ten konektor") }
+	if d.Transport=="snmp" { return snmpEndpoint(ctx,d,endpoint) }
 	if strings.Contains(endpoint,"..") || strings.HasPrefix(endpoint,"/") { return nil,fmt.Errorf("invalid RouterOS endpoint") }
 	scheme:="https"
 	if d.Transport=="http" || (d.Transport=="routeros-rest" && d.Port==80) { scheme="http" }
