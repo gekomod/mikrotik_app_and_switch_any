@@ -99,6 +99,20 @@ function renderSimpleRows(rows,columns,emptyText="Brak danych z urządzenia."){r
 async function refreshDevice(){
  if(!currentDevice)return;
  try{
+  if(currentDevice.transport==="snmp"){
+   const res=await api("/api/devices/"+currentDevice.id+"/resource");deviceMetrics[currentDevice.id]=res;
+   $("device-detail").innerHTML=renderDeviceHeader();
+   const r=firstResource(res.resource);
+   $("device-overview-content").innerHTML='<div class="device-template-metrics">'+templateMetric("Protokół","SNMP v1/v2c","Odczyt tylko do odczytu","◉")+templateMetric("Nazwa",r.name||currentDevice.name,"SNMP sysName","▤")+templateMetric("Model / opis",r["board-name"]||"—","SNMP sysDescr","♧")+templateMetric("Uptime",formatUptime(r.uptime),"SNMP sysUpTime","◷")+'</div><article class="device-template-card"><div class="device-card-title">Informacje SNMP</div><div class="device-info-row"><span>Adres</span><b>'+escapeHTML(currentDevice.address)+':'+currentDevice.port+'</b></div><div class="device-info-row"><span>Identyfikator producenta</span><b>'+escapeHTML(r.platform||"—")+'</b></div><p class="muted tiny">To urządzenie jest zarządzane przez SNMP. Konfiguracja interfejsów, firewall, VLAN i aktualizacje RouterOS wymagają osobnego dostępu RouterOS REST/API.</p></article>';
+   $("interface-list").innerHTML='<p class="muted tiny">Szczegóły interfejsów nie są jeszcze pobierane przez SNMP.</p>';
+   $("bridge-output").innerHTML='<article class="device-template-card"><p class="muted tiny">Widok Bridge wymaga RouterOS REST/API.</p></article>';
+   $("bridge-ports-output").innerHTML='<p class="muted tiny">Brak danych przez SNMP.</p>';
+   $("firewall-output").innerHTML='<p class="muted tiny">Firewall nie jest dostępny przez podstawowy odczyt SNMP.</p>';
+   $("vlan-output").innerHTML='<p class="muted tiny">VLAN nie jest dostępny przez podstawowy odczyt SNMP.</p>';
+   $("device-update-os").textContent="—";$("device-firmware-version").textContent="—";$("device-update-status").textContent="Aktualizacje wymagają RouterOS REST/API.";
+   $("device-update-check").disabled=true;$("device-update-install").disabled=true;
+   await loadDevices();return;
+  }
   const [res,ifs,network,firewall]=await Promise.all([api("/api/devices/"+currentDevice.id+"/resource"),api("/api/devices/"+currentDevice.id+"/interfaces"),api("/api/devices/"+currentDevice.id+"/network"),api("/api/devices/"+currentDevice.id+"/firewall")]);
   deviceMetrics[currentDevice.id]=res;
   $("device-detail").innerHTML=renderDeviceHeader();
