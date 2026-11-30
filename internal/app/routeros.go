@@ -292,7 +292,7 @@ func (s *Server) deviceFirewall(w http.ResponseWriter,r *http.Request) {
 	if _,ok:=s.sessionUser(r);!ok{writeError(w,401,"authentication required");return}
 	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
 	out:=map[string]json.RawMessage{}
-	for _,table:=range []string{"filter","nat","mangle","address-list"}{v,e:=s.routerGet(r.Context(),d,"ip/firewall/"+table);if e!=nil{out[table]=json.RawMessage("null")}else{out[table]=v}}
+	for _,table:=range []string{"filter","nat","mangle","address-list","connection"}{v,e:=s.routerGet(r.Context(),d,"ip/firewall/"+table);if e!=nil{out[table]=json.RawMessage("null")}else{out[table]=v}}
 	write(w,200,map[string]any{"items":out})
 }
 
