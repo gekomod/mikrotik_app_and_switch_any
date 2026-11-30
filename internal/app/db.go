@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS devices (
   address TEXT NOT NULL,
   port INTEGER NOT NULL DEFAULT 8729,
   transport TEXT NOT NULL DEFAULT 'routeros-tls',
+  snmp_version TEXT NOT NULL DEFAULT '2c',
   location TEXT NOT NULL DEFAULT '',
   username TEXT NOT NULL DEFAULT '',
   encrypted_password BLOB,
@@ -58,5 +59,6 @@ CREATE INDEX IF NOT EXISTS idx_samples_device_time ON monitoring_samples(device_
 	if _, alterErr := db.Exec("ALTER TABLE devices ADD COLUMN tls_skip_verify INTEGER NOT NULL DEFAULT 0"); alterErr != nil && !strings.Contains(strings.ToLower(alterErr.Error()), "duplicate column") {
 		return alterErr
 	}
+	if _, alterErr := db.Exec("ALTER TABLE devices ADD COLUMN snmp_version TEXT NOT NULL DEFAULT '2c'"); alterErr != nil && !strings.Contains(strings.ToLower(alterErr.Error()), "duplicate column") { return alterErr }
 	return nil
 }
