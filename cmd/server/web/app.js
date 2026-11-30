@@ -102,7 +102,7 @@ async function refreshDevice(){
   const [res,ifs,network,firewall]=await Promise.all([api("/api/devices/"+currentDevice.id+"/resource"),api("/api/devices/"+currentDevice.id+"/interfaces"),api("/api/devices/"+currentDevice.id+"/network"),api("/api/devices/"+currentDevice.id+"/firewall")]);
   deviceMetrics[currentDevice.id]=res;
   $("device-detail").innerHTML=renderDeviceHeader();
-  const n=network.items||{},fw=firewall.items||{};
+  const n=network.items||{},fw=firewall.items||{};window.deviceFirewallCache=fw;
   $("device-overview-content").innerHTML=renderTemplateOverview(res,ifs.items||[],n);
   $("interface-list").innerHTML=renderEthernet(asRows(ifs.items));
   renderBridge(n);
