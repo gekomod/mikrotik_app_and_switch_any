@@ -197,13 +197,20 @@
   </main>
 </div>
 <div id="device-modal" class="modal hidden"><div class="modal-card"><div class="modal-head"><div><p class="eyebrow">NOWE URZĄDZENIE</p><h2>Dodaj MikroTik</h2></div><button id="modal-close" class="icon-btn" aria-label="Zamknij">×</button></div>
-<form id="device-form">
+<form <form id="device-form">
 <label>Nazwa urządzenia<input name="name" required placeholder="np. gw-dom"></label>
-<div class="form-row"><label>Adres IP / host<input name="address" required placeholder="192.168.1.1"></label><label>Transport<select name="transport"><option value="http" selected>HTTP (zalecane) — port 80</option><option value="https">HTTPS — port 443</option><option value="snmp">SNMP v1/v2c — port 161</option></select></label></div><label>Port usługi / SNMP<input name="port" type="number" min="1" max="65535" value="80" required></label>
-<div class="form-row"><label>Wersja SNMP<select name="snmp_version"><option value="2c">SNMP v2c</option><option value="1">SNMP v1</option></select></label><label>Community SNMP / hasło<input name="password" type="password" autocomplete="new-password"></label></div><label>Login RouterOS (tylko REST)<input name="username" autocomplete="off"></label>
+<div class="form-row"><label>Adres IP / host<input name="address" required placeholder="192.168.1.1"></label><label>Transport<select name="transport"><option value="http" selected>HTTP (port 80)</option><option value="https">HTTPS (port 443)</option><option value="snmp">SNMP — port 161</option></select></label></div>
+<label>Port usługi / SNMP<input name="port" type="number" min="1" max="65535" value="80" required></label>
+<section id="snmp-v1v2-fields"><div class="form-row"><label>Wersja SNMP<select name="snmp_version"><option value="2c">SNMP v2c</option><option value="1">SNMP v1</option><option value="3">SNMP v3</option></select></label><label>Community SNMP<input name="password" type="password" autocomplete="new-password"></label></div></section>
+<section id="snmp-v3-fields" class="hidden">
+<div class="form-row"><label>Użytkownik SNMPv3<input name="username" autocomplete="off"></label><label>Poziom bezpieczeństwa<select name="snmp_level"><option value="authPriv">authPriv — uwierzytelnianie + szyfrowanie</option><option value="authNoPriv">authNoPriv — samo uwierzytelnianie</option><option value="noAuthNoPriv">noAuthNoPriv — bez zabezpieczeń</option></select></label></div>
+<div class="form-row"><label>Protokół uwierzytelniania<select name="snmp_auth_protocol"><option>SHA</option><option>SHA224</option><option>SHA256</option><option>SHA384</option><option>SHA512</option><option>MD5</option></select></label><label>Hasło uwierzytelniania<input name="snmp_auth_password" type="password" autocomplete="new-password"></label></div>
+<div class="form-row"><label>Protokół szyfrowania<select name="snmp_priv_protocol"><option>AES</option><option>AES192</option><option>AES256</option><option>DES</option></select></label><label>Hasło szyfrowania<input name="snmp_priv_password" type="password" autocomplete="new-password"></label></div>
+<label>Context name (opcjonalnie)<input name="snmp_context_name"></label></section>
+<label id="routeros-user-label">Login RouterOS (REST)<input name="username" autocomplete="off"></label>
 <label>Lokalizacja<input name="location" placeholder="np. Serwerownia / Chybie"></label>
 <label class="check-label"><input name="tls_skip_verify" type="checkbox"> Akceptuj certyfikat TLS urządzenia (dotyczy HTTPS)</label>
-<p class="muted tiny">Dane logowania są szyfrowane w bazie panelu. Uwaga: przy HTTP połączenie z routerem nie szyfruje ruchu ani danych logowania — używaj go wyłącznie w zaufanej sieci zarządzającej.</p>
+<p class="muted tiny">Community i poświadczenia SNMPv3 są szyfrowane w bazie panelu. SNMPv3 korzysta z USM. Wybierz ustawienia zgodne z konfiguracją urządzenia.</p>
 <div class="modal-actions"><button type="button" id="test-device" class="secondary">Testuj połączenie</button><button type="submit" class="primary">Zapisz urządzenie</button></div><p id="device-form-error" class="error"></p><div id="test-output" class="test-output hidden resource-summary"></div>
 </form></div></div>
 <div id="toast" class="toast hidden" role="status"></div>
