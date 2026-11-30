@@ -282,7 +282,7 @@ func (s *Server) routerWrite(ctx context.Context,d storedDevice,method,endpoint 
 func (s *Server) deviceNetwork(w http.ResponseWriter,r *http.Request) {
 	if _,ok:=s.sessionUser(r);!ok{writeError(w,401,"authentication required");return}
 	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
-	endpoints:=[]string{"interface/vlan","interface/bridge/vlan","interface/bridge/port","ip/address","ip/route","ip/arp","ip/dhcp-server/lease","ppp/active","ip/ipsec/active-peers","interface/wireguard/peers","log"}
+	endpoints:=[]string{"interface/vlan","interface/bridge/vlan","interface/bridge/port","interface/bridge","ip/address","ip/route","ip/arp","ip/dhcp-server/lease","ppp/active","ip/ipsec/active-peers","interface/wireguard/peers","ip/service","ip/neighbor","log"}
 	out:=map[string]json.RawMessage{}
 	for _,ep:=range endpoints{v,e:=s.routerGet(r.Context(),d,ep);if e!=nil{out[ep]=json.RawMessage("null")}else{out[ep]=v}}
 	write(w,200,map[string]any{"items":out})
