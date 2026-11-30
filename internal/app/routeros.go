@@ -141,7 +141,7 @@ func (s *Server) deviceResource(w http.ResponseWriter,r *http.Request) {
 	}
 	health,_:=s.routerGet(r.Context(),d,"system/health")
 	var resourceRows []map[string]any; _=json.Unmarshal(data,&resourceRows)
-	if len(resourceRows)>0 {
+	if len(resourceRows)>0 && d.Transport!="snmp" {
 		x:=resourceRows[0]; cpu,_:=strconv.Atoi(fmt.Sprint(x["cpu-load"])); free,_:=strconv.ParseInt(fmt.Sprint(x["free-memory"]),10,64); total,_:=strconv.ParseInt(fmt.Sprint(x["total-memory"]),10,64)
 		var temp any
 		var healthRows []map[string]any; _=json.Unmarshal(health,&healthRows)
