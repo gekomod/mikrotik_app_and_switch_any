@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"database/sql"
 	"strings"
 	"time"
 )
@@ -139,8 +140,32 @@ func (s *Server) deviceResource(w http.ResponseWriter,r *http.Request) {
 		_,_=s.db.Exec("UPDATE devices SET status='online',last_seen=CURRENT_TIMESTAMP WHERE id=?",d.ID)
 	}
 	health,_:=s.routerGet(r.Context(),d,"system/health")
+	var resourceRows []map[string]any; _=json.Unmarshal(data,&resourceRows)
+	if len(resourceRows)>0 {
+		x:=resourceRows[0]; cpu,_:=strconv.Atoi(fmt.Sprint(x["cpu-load"])); free,_:=strconv.ParseInt(fmt.Sprint(x["free-memory"]),10,64); total,_:=strconv.ParseInt(fmt.Sprint(x["total-memory"]),10,64)
+		var temp any
+		var healthRows []map[string]any; _=json.Unmarshal(health,&healthRows)
+		for _,row:=range healthRows { key:=strings.ToLower(fmt.Sprint(row["name"])); if key=="temperature" || key=="cpu-temperature" { if n,e:=strconv.ParseFloat(fmt.Sprint(row["value"]),64); e==nil { temp=n; break } } }
+		_,_=s.db.Exec("INSERT INTO monitoring_samples(device_id,cpu_load,free_memory,total_memory,temperature_c) VALUES(?,?,?,?,?)",d.ID,cpu,free,total,temp)
+		_,_=s.db.Exec("DELETE FROM monitoring_samples WHERE device_id=? AND id NOT IN (SELECT id FROM monitoring_samples WHERE device_id=? ORDER BY sampled_at DESC,id DESC LIMIT 120)",d.ID,d.ID)
+	}
 	write(w,200,map[string]any{"resource":data,"health":health})
 }
+
+func (s *Server) deviceHistory(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
+	d,err:=s.readDevice(r.PathValue("id")); if err!=nil { writeError(w,404,"Urządzenie nie istnieje"); return }
+	rows,err:=s.db.Query("SELECT sampled_at,cpu_load,free_memory,total_memory,temperature_c FROM monitoring_samples WHERE device_id=? ORDER BY sampled_at DESC,id DESC LIMIT 30",d.ID)
+	if err!=nil { writeError(w,500,"Nie można odczytać historii pomiarów"); return }; defer rows.Close()
+	items:=[]map[string]any{}
+	for rows.Next(){ var at string; var cpu,free,total sql.NullInt64; var temp sql.NullFloat64
+		if rows.Scan(&at,&cpu,&free,&total,&temp)==nil { items=append(items,map[string]any{"sampled_at":at,"cpu_load":nullInt(cpu),"free_memory":nullInt(free),"total_memory":nullInt(total),"temperature_c":nullFloat(temp)}) }
+	}
+	for i,j:=0,len(items)-1;i<j;i,j=i+1,j-1 { items[i],items[j]=items[j],items[i] }
+	write(w,200,map[string]any{"items":items})
+}
+func nullInt(v sql.NullInt64) any { if v.Valid { return v.Int64 }; return nil }
+func nullFloat(v sql.NullFloat64) any { if v.Valid { return v.Float64 }; return nil }
 
 func (s *Server) deviceInterfaces(w http.ResponseWriter,r *http.Request) {
 	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
