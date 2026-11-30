@@ -207,7 +207,7 @@
 <div class="form-row"><label>Protokół uwierzytelniania<select name="snmp_auth_protocol"><option>SHA</option><option>SHA224</option><option>SHA256</option><option>SHA384</option><option>SHA512</option><option>MD5</option></select></label><label>Hasło uwierzytelniania<input name="snmp_auth_password" type="password" autocomplete="new-password"></label></div>
 <div class="form-row"><label>Protokół szyfrowania<select name="snmp_priv_protocol"><option>AES</option><option>AES192</option><option>AES256</option><option>DES</option></select></label><label>Hasło szyfrowania<input name="snmp_priv_password" type="password" autocomplete="new-password"></label></div>
 <label>Context name (opcjonalnie)<input name="snmp_context_name"></label></section>
-<label id="routeros-user-label">Login RouterOS (REST)<input name="username" autocomplete="off"></label>
+<label id="routeros-user-label">Login RouterOS (REST)<input id="routeros-username" name="routeros_username" autocomplete="off"></label>
 <label>Lokalizacja<input name="location" placeholder="np. Serwerownia / Chybie"></label>
 <label class="check-label"><input name="tls_skip_verify" type="checkbox"> Akceptuj certyfikat TLS urządzenia (dotyczy HTTPS)</label>
 <p class="muted tiny">Community i poświadczenia SNMPv3 są szyfrowane w bazie panelu. SNMPv3 korzysta z USM. Wybierz ustawienia zgodne z konfiguracją urządzenia.</p>
