@@ -15,26 +15,26 @@ function renderScanResults(){
  $("scan-results").innerHTML=rows.length?rows.map(x=>{
   const inFleet=devices.some(d=>d.address===x.ip);
   const restPort=Number(x.rest_port)||((x.open_ports||[]).includes(80)?80:((x.open_ports||[]).includes(443)?443:0));
-  const canAdd=!!restPort&&String(x.rest||"").startsWith("Dostępny")&&!inFleet;
-  const services=[String(x.rest||"").startsWith("Dostępny")?"REST API":null,x.ssh?"SSH":null].filter(Boolean);
+  const canAdd=(!!restPort&&String(x.rest||"").startsWith("Dostępny")||String(x.found_by||"").includes("SNMP"))&&!inFleet;
+  const services=[String(x.rest||"").startsWith("Dostępny")?"REST API":null,x.ssh?"SSH":null,String(x.found_by||"").includes("SNMP")?"SNMP":null].filter(Boolean);
   return '<tr><td class="scan-ip">'+escapeHTML(x.ip)+'</td><td>'+escapeHTML(x.identity&&x.identity!=="—"?x.identity:"Nieznane urządzenie")+'</td><td>'+escapeHTML(x.model||"—")+'</td><td>'+escapeHTML(x.routeros||"—")+'</td><td>'+(services.length?services.map(v=>'<span class="scan-chip scan-chip-ok">'+v+'</span>').join(" "):'<span class="scan-chip scan-chip-muted">Nierozpoznane</span>')+'</td><td><span class="status good">Wykryto</span></td><td>'+(inFleet?'<span class="scan-in-fleet">Dodane do floty</span>':canAdd?'<button class="secondary scan-add" data-scan-add="'+escapeHTML(x.ip)+'">＋ Dodaj do floty</button>':'<span class="scan-in-fleet">Brak obsługi REST</span>')+'</td></tr>';
  }).join(""):'<tr><td colspan="7" class="scan-empty">'+(scanResults.length?"Brak wyników dla podanego filtra.":"Nie znaleziono aktywnych urządzeń w wybranym zakresie.")+'</td></tr>';
  $("scan-results-caption").textContent=scanResults.length+" urządzeń wykrytych · "+rows.length+" widocznych";
 }
 async function runNetworkScan(e){
  e.preventDefault();const f=new FormData($("scan-form")),body=Object.fromEntries(f.entries());
- body.timeout_ms=Number(body.timeout_ms);body.workers=Number(body.workers);body.tls_skip_verify=f.has("tls_skip_verify");
+ body.timeout_ms=Number(body.timeout_ms);body.workers=Number(body.workers);body.tls_skip_verify=f.has("tls_skip_verify");body.snmp_community=body.snmp_community||"";body.snmp_version=body.snmp_version||"2c";body.snmp_port=Number(body.snmp_port||161);
  $("scan-error").textContent="";$("scan-submit").disabled=true;$("scan-submit").textContent="Skanowanie…";$("scan-progress").classList.remove("hidden");$("scan-summary").classList.add("hidden");
  $("scan-results").innerHTML='<tr><td colspan="7" class="scan-empty">Trwa wykrywanie hostów i usług…</td></tr>';
- try{const result=await api("/api/scan-network",{method:"POST",body:JSON.stringify(body)});scanResults=result.items||[];scanConfig={username:body.username,password:body.password,tls_skip_verify:body.tls_skip_verify};
+ try{const result=await api("/api/scan-network",{method:"POST",body:JSON.stringify(body)});scanResults=result.items||[];scanConfig={username:body.username,password:body.password,snmp_community:body.snmp_community,snmp_version:body.snmp_version,snmp_port:body.snmp_port,tls_skip_verify:body.tls_skip_verify};
  $("scan-count").textContent=Number(result.scanned||0).toLocaleString("pl-PL");$("scan-found").textContent=Number(result.found||0).toLocaleString("pl-PL");$("scan-range").textContent=result.cidr||body.cidr;$("scan-summary").classList.remove("hidden");$("scan-filter").value="";renderScanResults();notify("Skanowanie zakończone · wykryto "+scanResults.length+" hostów");
  }catch(err){$("scan-error").textContent=err.message;$("scan-results").innerHTML='<tr><td colspan="7" class="scan-empty">Skanowanie nie powiodło się. Sprawdź zakres i konfigurację.</td></tr>'}
  finally{$("scan-progress").classList.add("hidden");$("scan-submit").disabled=false;$("scan-submit").textContent="⌕ Rozpocznij skanowanie"}
 }
 function addScannedToFleet(ip){
  const item=scanResults.find(x=>x.ip===ip);if(!item)return;openModal();const form=$("device-form");
- form.elements.name.value=item.identity!=="—"?item.identity:"MikroTik "+item.ip;form.elements.address.value=item.ip;form.elements.port.value=String(Number(item.rest_port)||((item.open_ports||[]).includes(80)?80:443));form.elements.transport.value=form.elements.port.value==="80"?"http":"https";
- form.elements.username.value=scanConfig.username||"";form.elements.password.value=scanConfig.password||"";form.elements.tls_skip_verify.checked=!!scanConfig.tls_skip_verify;
+ form.elements.name.value=item.identity!=="—"?item.identity:"MikroTik "+item.ip;form.elements.address.value=item.ip;form.elements.transport.value=String(item.found_by||"").includes("SNMP")?"snmp":(Number(item.rest_port)===80?"http":"https");form.elements.port.value=String(form.elements.transport.value==="snmp"?Number(scanConfig.snmp_port||161):Number(item.rest_port)||((item.open_ports||[]).includes(80)?80:443));if(form.elements.snmp_version)form.elements.snmp_version.value=scanConfig.snmp_version||"2c";
+ form.elements.username.value=scanConfig.username||"";form.elements.password.value=form.elements.transport.value==="snmp"?(scanConfig.snmp_community||""):(scanConfig.password||"");form.elements.tls_skip_verify.checked=!!scanConfig.tls_skip_verify;
  $("device-form-error").textContent="Uzupełnij login i hasło RouterOS, jeśli nie zostały podane podczas skanowania.";
 }
 function status(d){return d.status==="online"?"Online":d.status==="offline"?"Offline":d.status==="error"?"Błąd":"Nieznany"}
