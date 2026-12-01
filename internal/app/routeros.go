@@ -390,6 +390,59 @@ func (s *Server) routerWrite(ctx context.Context,d storedDevice,method,endpoint 
 	if len(data)==0{return json.RawMessage("null"),nil};if !json.Valid(data){return json.RawMessage(strconv.Quote(string(data))),nil};return json.RawMessage(data),nil
 }
 
+
+func validRouterName(v string) bool { v=strings.TrimSpace(v); return v!="" && len(v)<=64 && !strings.ContainsAny(v,"/?#") }
+
+func (s *Server) addVLAN(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r);!ok{writeError(w,401,"authentication required");return}
+	var in struct{Name string `json:"name"`;VLANID int `json:"vlan_id"`;Interface string `json:"interface"`}
+	if !decode(w,r,&in){return};in.Name=strings.TrimSpace(in.Name);in.Interface=strings.TrimSpace(in.Interface)
+	if !validRouterName(in.Name)||!validRouterName(in.Interface)||in.VLANID<1||in.VLANID>4094{writeError(w,400,"Podaj poprawną nazwę, interfejs nadrzędny i VLAN ID (1–4094).");return}
+	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
+	out,err:=s.routerWrite(r.Context(),d,http.MethodPut,"interface/vlan",map[string]string{"name":in.Name,"vlan-id":strconv.Itoa(in.VLANID),"interface":in.Interface})
+	if err!=nil{writeError(w,502,"Nie udało się utworzyć VLAN: "+err.Error());return}
+	s.audit(r,"network.vlan.add",d.Name+" · "+in.Name+" · VLAN "+strconv.Itoa(in.VLANID));write(w,201,map[string]any{"ok":true,"result":out})
+}
+func (s *Server) deleteVLAN(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r);!ok{writeError(w,401,"authentication required");return};id:=r.PathValue("recordID")
+	if id==""||strings.ContainsAny(id,"/?#"){writeError(w,400,"Nieprawidłowe ID VLAN.");return}
+	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
+	out,err:=s.routerWrite(r.Context(),d,http.MethodDelete,"interface/vlan/"+url.PathEscape(id),nil);if err!=nil{writeError(w,502,"Nie udało się usunąć VLAN: "+err.Error());return}
+	s.audit(r,"network.vlan.delete",d.Name+" · "+id);write(w,200,map[string]any{"ok":true,"result":out})
+}
+func (s *Server) addBridge(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r);!ok{writeError(w,401,"authentication required");return}
+	var in struct{Name string `json:"name"`;Protocol string `json:"protocol"`};if !decode(w,r,&in){return}
+	in.Name=strings.TrimSpace(in.Name);if !validRouterName(in.Name){writeError(w,400,"Podaj poprawną nazwę bridge.");return}
+	if in.Protocol==""{in.Protocol="rstp"};if in.Protocol!="none"&&in.Protocol!="stp"&&in.Protocol!="rstp"&&in.Protocol!="mstp"{writeError(w,400,"Nieprawidłowy protokół bridge.");return}
+	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
+	out,err:=s.routerWrite(r.Context(),d,http.MethodPut,"interface/bridge",map[string]string{"name":in.Name,"protocol":in.Protocol});if err!=nil{writeError(w,502,"Nie udało się utworzyć bridge: "+err.Error());return}
+	s.audit(r,"network.bridge.add",d.Name+" · "+in.Name);write(w,201,map[string]any{"ok":true,"result":out})
+}
+func (s *Server) deleteBridge(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r);!ok{writeError(w,401,"authentication required");return};id:=r.PathValue("recordID")
+	if id==""||strings.ContainsAny(id,"/?#"){writeError(w,400,"Nieprawidłowe ID bridge.");return}
+	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
+	out,err:=s.routerWrite(r.Context(),d,http.MethodDelete,"interface/bridge/"+url.PathEscape(id),nil);if err!=nil{writeError(w,502,"Nie udało się usunąć bridge: "+err.Error());return}
+	s.audit(r,"network.bridge.delete",d.Name+" · "+id);write(w,200,map[string]any{"ok":true,"result":out})
+}
+func (s *Server) addBridgePort(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r);!ok{writeError(w,401,"authentication required");return}
+	var in struct{Bridge string `json:"bridge"`;Interface string `json:"interface"`};if !decode(w,r,&in){return}
+	in.Bridge=strings.TrimSpace(in.Bridge);in.Interface=strings.TrimSpace(in.Interface)
+	if !validRouterName(in.Bridge)||!validRouterName(in.Interface){writeError(w,400,"Podaj nazwę bridge i interfejsu.");return}
+	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
+	out,err:=s.routerWrite(r.Context(),d,http.MethodPut,"interface/bridge/port",map[string]string{"bridge":in.Bridge,"interface":in.Interface});if err!=nil{writeError(w,502,"Nie udało się dodać portu do bridge: "+err.Error());return}
+	s.audit(r,"network.bridge.port.add",d.Name+" · "+in.Bridge+" · "+in.Interface);write(w,201,map[string]any{"ok":true,"result":out})
+}
+func (s *Server) deleteBridgePort(w http.ResponseWriter,r *http.Request) {
+	if _,ok:=s.sessionUser(r);!ok{writeError(w,401,"authentication required");return};id:=r.PathValue("recordID")
+	if id==""||strings.ContainsAny(id,"/?#"){writeError(w,400,"Nieprawidłowe ID portu bridge.");return}
+	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
+	out,err:=s.routerWrite(r.Context(),d,http.MethodDelete,"interface/bridge/port/"+url.PathEscape(id),nil);if err!=nil{writeError(w,502,"Nie udało się usunąć portu bridge: "+err.Error());return}
+	s.audit(r,"network.bridge.port.delete",d.Name+" · "+id);write(w,200,map[string]any{"ok":true,"result":out})
+}
+
 func (s *Server) deviceNetwork(w http.ResponseWriter,r *http.Request) {
 	if _,ok:=s.sessionUser(r);!ok{writeError(w,401,"authentication required");return}
 	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
