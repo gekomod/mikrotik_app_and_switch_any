@@ -15,15 +15,17 @@ Kreator konfiguracji i logowania są osobnymi ekranami bez menu bocznego.
 
 - Konto administratora, logowanie i wylogowanie.
 - Flota urządzeń: dodawanie, test połączenia, usuwanie i odczyt statusu.
-- Połączenie z RouterOS 7 przez HTTPS REST API (domyślny port 443).
-- Odczyt zasobów urządzenia, wersji RouterOS, interfejsów, VLAN, bridge i adresacji IP.
-- Zarządzanie portami (włączanie/wyłączanie), odczyt reguł firewall filter/NAT/mangle, dodawanie i usuwanie reguł.
-- Podstawowy audyt bezpieczeństwa: aktywne usługi telnet/ftp/www i obecność reguł firewall filter.
-- Sprawdzenie dostępności aktualizacji RouterOS; instalacja jest oddzielną, ręcznie potwierdzaną operacją.
-- Komendy tylko do odczytu z listy dozwolonych szablonów.
-- Eksport konfiguracji RouterOS do pliku RSC, lista backupów i pobieranie kopii.
+- Konto administratora i sesja logowania.
+- Flota urządzeń: dodawanie, test połączenia, skanowanie sieci, usuwanie i odczyt statusu.
+- RouterOS 7 przez REST API (HTTPS/HTTP); SNMP v1/v2c/v3 do odczytu podstawowych informacji.
+- SNMPv3: poziomy noAuthNoPriv/authNoPriv/authPriv, algorytmy uwierzytelniania i szyfrowania; dane SNMPv3 są szyfrowane w bazie.
+- Odczyt zasobów, wersji RouterOS, interfejsów, VLAN, bridge, adresacji IP, tras, ARP, DHCP leases i wybranych usług.
+- Włączanie/wyłączanie interfejsów oraz odczyt i podstawowe dodawanie/usuwanie reguł firewall.
+- Podstawowy audyt usług RouterOS i reguł firewall.
+- Sprawdzanie aktualizacji RouterOS i ręcznie potwierdzana instalacja przez REST API.
+- Komendy odczytowe z ograniczonej listy szablonów.
+- Eksport konfiguracji do RSC, lista backupów i pobieranie kopii.
 - Dziennik operacji wykonywanych w panelu.
-- Jasny interfejs oparty na dostarczonym wzorcu Panel MikroTik.
 
 ## Bezpieczeństwo i dane
 
@@ -36,9 +38,15 @@ Kreator konfiguracji i logowania są osobnymi ekranami bez menu bocznego.
 
 Przed wystawieniem panelu poza zaufaną sieć umieść go za HTTPS reverse proxy. Sesje bieżącej wersji są przechowywane w pamięci procesu i wygasają po restarcie.
 
-## Ograniczenia tego etapu
+## Ograniczenia obecnego wydania
 
-Obecny konektor urządzeń obsługuje RouterOS REST API przez HTTPS. Obsługa SSH, SNMP, pełna edycja firewall/VLAN/bridge/portów, monitoring historyczny, syslog na żywo i wielourządzeniowa kolejka operacji wymagają dalszej implementacji — nie są symulowane jako działające funkcje.
+- SNMP służy do odczytu podstawowych parametrów; nie zapewnia zarządzania konfiguracją RouterOS. Operacje aktualizacji, restartu, firewall i zmiany konfiguracji wymagają REST API.
+- Edycja VLAN, bridge, DHCP, routingu, VPN i pełna edycja reguł firewall nie jest jeszcze kompletna.
+- Historia monitoringu jest zbierana podczas odświeżania zasobów, a nie przez niezależny harmonogram w tle.
+- Brakuje jeszcze topologii sieci, syslog na żywo, powiadomień, zaawansowanego RBAC i kolejki operacji dla wielu urządzeń.
+- Backup jest eksportem konfiguracji; automatyczne odtwarzanie kopii nie jest obecnie dostępne.
+
+Nie traktuj funkcji oznaczonych powyżej jako ograniczonych jako pełnego systemu NMS.
 
 ## Docker
 
