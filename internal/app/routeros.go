@@ -416,7 +416,7 @@ func (s *Server) addBridge(w http.ResponseWriter,r *http.Request) {
 	in.Name=strings.TrimSpace(in.Name);if !validRouterName(in.Name){writeError(w,400,"Podaj poprawną nazwę bridge.");return}
 	if in.Protocol==""{in.Protocol="rstp"};if in.Protocol!="none"&&in.Protocol!="stp"&&in.Protocol!="rstp"&&in.Protocol!="mstp"{writeError(w,400,"Nieprawidłowy protokół bridge.");return}
 	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
-	out,err:=s.routerWrite(r.Context(),d,http.MethodPut,"interface/bridge",map[string]string{"name":in.Name,"protocol":in.Protocol});if err!=nil{writeError(w,502,"Nie udało się utworzyć bridge: "+err.Error());return}
+	out,err:=s.routerWrite(r.Context(),d,http.MethodPut,"interface/bridge",map[string]string{"name":in.Name,"protocol-mode":in.Protocol});if err!=nil{writeError(w,502,"Nie udało się utworzyć bridge: "+err.Error());return}
 	s.audit(r,"network.bridge.add",d.Name+" · "+in.Name);write(w,201,map[string]any{"ok":true,"result":out})
 }
 func (s *Server) deleteBridge(w http.ResponseWriter,r *http.Request) {
