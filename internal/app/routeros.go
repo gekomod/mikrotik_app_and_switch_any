@@ -283,7 +283,7 @@ func (s *Server) listLogs(w http.ResponseWriter,r *http.Request) {
 }
 
 func (s *Server) routerExecute(ctx context.Context,d storedDevice,command string) (json.RawMessage,error) {
-	payload,err:=json.Marshal(map[string]string{"command":command}); if err!=nil{return nil,err}
+	payload,err:=json.Marshal(map[string]string{"script":command}); if err!=nil{return nil,err}
 	scheme:="https"; if d.Transport=="http" || (d.Transport=="routeros-rest" && d.Port==80) { scheme="http" }; u:=url.URL{Scheme:scheme,Host:net.JoinHostPort(d.Address,strconv.Itoa(d.Port)),Path:"/rest/execute"}
 	req,err:=http.NewRequestWithContext(ctx,http.MethodPost,u.String(),bytes.NewReader(payload)); if err!=nil{return nil,err}
 	req.SetBasicAuth(d.Username,string(d.Password)); req.Header.Set("Content-Type","application/json"); req.Header.Set("Accept","application/json")
@@ -318,19 +318,58 @@ func (s *Server) deviceSecurity(w http.ResponseWriter,r *http.Request) {
 func errorText(err error) string { if err==nil{return ""};return err.Error() }
 
 func (s *Server) checkUpdates(w http.ResponseWriter,r *http.Request) {
-	if _,ok:=s.sessionUser(r); !ok {writeError(w,401,"authentication required");return}
-	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
-	out,err:=s.routerExecute(r.Context(),d,"/system/package/update/check-for-updates")
-	if err!=nil{writeError(w,502,"Nie udało się sprawdzić aktualizacji: "+err.Error());return}
-	s.audit(r,"device.update.check",d.Name)
-	write(w,200,map[string]any{"result":out})
+	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
+	d,err:=s.readDevice(r.PathValue("id"))
+	if err!=nil { writeError(w,404,"Urządzenie nie istnieje"); return }
+	if d.Transport=="snmp" { writeError(w,400,"Sprawdzanie aktualizacji wymaga połączenia RouterOS REST API; SNMP umożliwia wyłącznie odczyt."); return }
+
+	// Read the installed version directly instead of trusting a possibly stale fleet cache.
+	current:=d.Version
+	if resource,e:=s.routerGet(r.Context(),d,"system/resource"); e==nil {
+		var rows []map[string]any
+		if json.Unmarshal(resource,&rows)==nil && len(rows)>0 {
+			if v:=fmt.Sprint(rows[0]["version"]); v!="" && v!="<nil>" { current=v }
+		}
+	}
+	// RouterOS REST exposes check-for-updates as a POST command endpoint.
+	out,err:=s.routerWrite(r.Context(),d,http.MethodPost,"system/package/update/check-for-updates",map[string]string{})
+	if err!=nil { writeError(w,502,"Nie udało się sprawdzić aktualizacji RouterOS: "+err.Error()); return }
+
+	var records []map[string]any
+	if err=json.Unmarshal(out,&records); err!=nil {
+		var single map[string]any
+		if json.Unmarshal(out,&single)==nil { records=[]map[string]any{single} }
+	}
+	last:=map[string]any{}
+	for _,record:=range records { if len(record)>0 { last=record } }
+	latest:=firstNonEmpty(last,"latest-version","latest-version-number")
+	status:=firstNonEmpty(last,"status","message")
+	channel:=firstNonEmpty(last,"channel")
+	available:=latest!="" && current!="" && latest!=current
+	if status=="" {
+		if available { status="Dostępna jest nowsza wersja RouterOS." } else if latest!="" && current!="" { status="System jest aktualny." } else { status="RouterOS nie zwrócił pełnego wyniku sprawdzania aktualizacji." }
+	}
+	s.audit(r,"device.update.check",d.Name+" · "+status)
+	write(w,200,map[string]any{"current_version":current,"latest_version":latest,"channel":channel,"status":status,"available":available,"raw":out})
+}
+
+func firstNonEmpty(values map[string]any, keys ...string) string {
+	for _,key:=range keys {
+		if value,ok:=values[key]; ok && value!=nil {
+			text:=strings.TrimSpace(fmt.Sprint(value))
+			if text!="" && text!="<nil>" { return text }
+		}
+	}
+	return ""
 }
 
 func (s *Server) installUpdates(w http.ResponseWriter,r *http.Request) {
-	if _,ok:=s.sessionUser(r); !ok {writeError(w,401,"authentication required");return}
-	d,err:=s.readDevice(r.PathValue("id"));if err!=nil{writeError(w,404,"Urządzenie nie istnieje");return}
-	out,err:=s.routerExecute(r.Context(),d,"/system/package/update/install")
-	if err!=nil{writeError(w,502,"Nie udało się uruchomić aktualizacji: "+err.Error());return}
+	if _,ok:=s.sessionUser(r); !ok { writeError(w,401,"authentication required"); return }
+	d,err:=s.readDevice(r.PathValue("id"))
+	if err!=nil { writeError(w,404,"Urządzenie nie istnieje"); return }
+	if d.Transport=="snmp" { writeError(w,400,"Instalacja aktualizacji wymaga połączenia RouterOS REST API."); return }
+	out,err:=s.routerWrite(r.Context(),d,http.MethodPost,"system/package/update/install",map[string]string{})
+	if err!=nil { writeError(w,502,"Nie udało się uruchomić aktualizacji RouterOS: "+err.Error()); return }
 	s.audit(r,"device.update.install",d.Name+" — polecenie instalacji wysłane")
 	write(w,202,map[string]any{"accepted":true,"result":out})
 }
