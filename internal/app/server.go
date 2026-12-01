@@ -35,6 +35,7 @@ func New(db *sql.DB, webFS embed.FS, options ...any) http.Handler {
 		}
 	}
 	s := &Server{db: db, web: http.FileServer(http.FS(sub)), sessions: make(map[string]string), key: key, dataDir: dataDir}
+	go s.monitorLoop()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.health)
 	mux.HandleFunc("GET /api/setup/status", s.setupStatus)
