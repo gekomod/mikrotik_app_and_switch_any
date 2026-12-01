@@ -21,6 +21,7 @@ Kreator konfiguracji i logowania są osobnymi ekranami bez menu bocznego.
 - SNMPv3: poziomy noAuthNoPriv/authNoPriv/authPriv, algorytmy uwierzytelniania i szyfrowania; dane SNMPv3 są szyfrowane w bazie.
 - Odczyt zasobów, wersji RouterOS, interfejsów, VLAN, bridge, adresacji IP, tras, ARP, DHCP leases i wybranych usług.
 - Włączanie/wyłączanie interfejsów oraz odczyt i podstawowe dodawanie/usuwanie reguł firewall.
+- Automatyczny monitoring floty co 60 sekund w tle; historia CPU/RAM/temperatury dla urządzeń RouterOS (do 120 ostatnich próbek na urządzenie).
 - Podstawowy audyt usług RouterOS i reguł firewall.
 - Sprawdzanie aktualizacji RouterOS i ręcznie potwierdzana instalacja przez REST API.
 - Komendy odczytowe z ograniczonej listy szablonów.
@@ -42,7 +43,7 @@ Przed wystawieniem panelu poza zaufaną sieć umieść go za HTTPS reverse proxy
 
 - SNMP służy do odczytu podstawowych parametrów; nie zapewnia zarządzania konfiguracją RouterOS. Operacje aktualizacji, restartu, firewall i zmiany konfiguracji wymagają REST API.
 - Edycja VLAN, bridge, DHCP, routingu, VPN i pełna edycja reguł firewall nie jest jeszcze kompletna.
-- Historia monitoringu jest zbierana podczas odświeżania zasobów, a nie przez niezależny harmonogram w tle.
+- Monitoring tła odświeża status floty co 60 sekund; SNMP zapisuje dostępność i podstawową identyfikację, natomiast historia CPU/RAM/temperatury wymaga REST API.
 - Brakuje jeszcze topologii sieci, syslog na żywo, powiadomień, zaawansowanego RBAC i kolejki operacji dla wielu urządzeń.
 - Backup jest eksportem konfiguracji; automatyczne odtwarzanie kopii nie jest obecnie dostępne.
 
