@@ -21,6 +21,7 @@ Kreator konfiguracji i logowania są osobnymi ekranami bez menu bocznego.
 - SNMPv3: poziomy noAuthNoPriv/authNoPriv/authPriv, algorytmy uwierzytelniania i szyfrowania; dane SNMPv3 są szyfrowane w bazie.
 - Odczyt zasobów, wersji RouterOS, interfejsów, VLAN, bridge, adresacji IP, tras, ARP, DHCP leases i wybranych usług.
 - Włączanie/wyłączanie interfejsów oraz odczyt i podstawowe dodawanie/usuwanie reguł firewall.
+- Podstawowe operacje CRUD dla interfejsów VLAN i bridge: tworzenie/usuwanie VLAN, tworzenie/usuwanie bridge oraz dodawanie/usuwanie portów bridge.
 - Automatyczny monitoring floty co 60 sekund w tle; historia CPU/RAM/temperatury dla urządzeń RouterOS (do 120 ostatnich próbek na urządzenie).
 - Podstawowy audyt usług RouterOS i reguł firewall.
 - Sprawdzanie aktualizacji RouterOS i ręcznie potwierdzana instalacja przez REST API.
@@ -74,6 +75,9 @@ Nie traktuj funkcji oznaczonych powyżej jako ograniczonych jako pełnego system
 - `POST /api/devices/{id}/firewall`
 - `DELETE /api/devices/{id}/firewall/{table}/{ruleID}`
 - `POST /api/devices/{id}/interfaces/toggle`
+- `POST/DELETE /api/devices/{id}/vlan`
+- `POST/DELETE /api/devices/{id}/bridge`
+- `POST/DELETE /api/devices/{id}/bridge/port`
 - `GET /api/devices/{id}/security`
 - `POST /api/devices/{id}/command`
 - `POST /api/devices/{id}/backup`
