@@ -142,6 +142,8 @@
     <section class="device-tab-panel hidden" data-tab-panel="bridge">
       <div id="bridge-output" class="device-template-grid"></div>
       <article class="device-template-card"><div class="device-card-title">Porty mostu</div><div id="bridge-ports-output"></div></article>
+      <article class="device-template-card"><div class="device-card-title">Utwórz bridge</div><form id="bridge-create-form"><div class="form-row"><label>Nazwa<input name="name" placeholder="np. bridge-lan" required></label><label>Protokół<select name="protocol"><option value="rstp">RSTP</option><option value="mstp">MSTP</option><option value="stp">STP</option><option value="none">Brak STP</option></select></label></div><div class="modal-actions"><button class="primary" type="submit">Utwórz bridge</button></div><p id="bridge-error" class="error"></p></form></article>
+      <article class="device-template-card"><div class="device-card-title">Dodaj port do bridge</div><form id="bridge-port-form"><div class="form-row"><label>Bridge<input name="bridge" placeholder="bridge-lan" required></label><label>Interfejs<input name="interface" placeholder="ether2" required></label></div><div class="modal-actions"><button class="primary" type="submit">Dodaj port</button></div><p id="bridge-port-error" class="error"></p></form></article>
     </section>
     <section class="device-tab-panel hidden" data-tab-panel="firewall">
       <div class="device-subtabs" id="firewall-subtabs">
@@ -169,6 +171,7 @@
     </section>
     <section class="device-tab-panel hidden" data-tab-panel="vlan">
       <article class="device-template-card"><div class="device-card-title">VLAN-y</div><div id="vlan-output">Odczytuję konfigurację VLAN…</div></article>
+      <article class="device-template-card"><div class="device-card-title">Utwórz interfejs VLAN</div><form id="vlan-form"><div class="form-row"><label>Nazwa<input name="name" placeholder="np. vlan20" required></label><label>VLAN ID<input name="vlan_id" type="number" min="1" max="4094" required></label></div><div class="form-row"><label>Interfejs nadrzędny<input name="interface" placeholder="bridge-lan" required></label></div><div class="modal-actions"><button class="primary" type="submit">Utwórz VLAN</button></div><p id="vlan-error" class="error"></p></form></article>
     </section>
   </div>
 </section>
